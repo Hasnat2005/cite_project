@@ -1,9 +1,16 @@
 import { useEffect, useState } from 'react';
+import { CheckCircle2, FileQuestion, Plus, Users } from 'lucide-react';
 import { apiFetch } from '../../api';
-import { Loading, ErrorBox } from '../admin/adminUi';
+import { Button, Card, ErrorBox, PageHeader, Skeleton, StatCard, Tabs, TableSkeleton } from '../admin/adminUi';
 import { OnlineExamCreator, OnlineExamList } from '../admin/Exams';
 import { ResultsPanel } from '../admin/PublishResults';
 import '../../admin.css';
+
+const TABS = [
+  { value: 'exams', label: 'My online exams' },
+  { value: 'create', label: 'Create online exam' },
+  { value: 'results', label: 'Results and marks' },
+];
 
 export default function TeacherDashboard() {
   const [tab, setTab] = useState('exams');
@@ -19,23 +26,33 @@ export default function TeacherDashboard() {
   };
   useEffect(() => { load(); }, []);
 
+  const list = online || [];
+  const attempts = list.reduce((n, x) => n + (x.attempts || 0), 0);
+  const published = list.filter(x => x.isResultPublished).length;
+
   return (
     <div className="page">
-      <h2>Teacher Dashboard</h2>
-      <p className="muted">Create online MCQ exams, view results and enter or correct marks.</p>
-      <div className="adm-tabs">
-        {[['exams', 'My Online Exams'], ['create', 'Create Online Exam'], ['results', 'Results and Marks']].map(([k, l]) => (
-          <button key={k} type="button" className={`adm-tab ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>{l}</button>
-        ))}
-      </div>
-      {tab === 'exams' && (
-        <div className="card adm-section">
-          <h3>Online Exams</h3>
-          <ErrorBox message={error} onRetry={load} />
-          {loading ? <Loading text="Loading exams..." /> : online && <OnlineExamList online={online} />}
+      <PageHeader title="Teacher dashboard" description="Create online MCQ exams, review results and enter or correct marks."
+        actions={tab !== 'create' && <Button icon={Plus} onClick={() => setTab('create')}>Create online exam</Button>} />
+
+      {loading && !online ? (
+        <div className="stats">{Array.from({ length: 3 }, (_, i) => <Skeleton key={i} h={82} />)}</div>
+      ) : online && (
+        <div className="stats">
+          <StatCard icon={FileQuestion} label="Online exams" value={list.length} />
+          <StatCard icon={Users} label="Attempts" value={attempts} />
+          <StatCard icon={CheckCircle2} label="Results published" value={`${published} of ${list.length}`} />
         </div>
       )}
-      {tab === 'create' && <OnlineExamCreator onCreated={load} />}
+
+      <Tabs label="Teacher sections" tabs={TABS} value={tab} onChange={setTab} />
+      {tab === 'exams' && (
+        <Card title="Online exams">
+          <ErrorBox message={error} onRetry={load} />
+          {loading && !online ? <TableSkeleton rows={5} /> : online && <OnlineExamList online={online} />}
+        </Card>
+      )}
+      {tab === 'create' && <OnlineExamCreator onCreated={() => { load(); setTab('exams'); }} />}
       {tab === 'results' && <ResultsPanel canPublish={false} />}
     </div>
   );

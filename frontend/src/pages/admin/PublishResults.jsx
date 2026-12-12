@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, BarChart3, Download, Eye, EyeOff, FileQuestion, Save, Sigma, Users } from 'lucide-react';
 import { apiFetch } from '../../api';
-import { Loading, ErrorBox, Empty, Alert, downloadCsv } from './adminUi';
+import {
+  Alert, Badge, Button, Card, DataTable, Dialog, ErrorBox, Field, Input, Select, Skeleton, StatCard, TableSkeleton,
+  EmptyState, PageHeader, downloadCsv, useToast,
+} from './adminUi';
 import '../../admin.css';
 
 export function useExamOptions() {
@@ -24,48 +28,52 @@ export function useExamOptions() {
 }
 
 export function MarksEntryForm({ examId, onSaved }) {
+  const toast = useToast();
   const [roll, setRoll] = useState('');
   const [marks, setMarks] = useState('');
   const [err, setErr] = useState('');
-  const [msg, setMsg] = useState('');
   const [saving, setSaving] = useState(false);
   const submit = async (e) => {
-    e.preventDefault(); setErr(''); setMsg('');
+    e.preventDefault(); setErr('');
     if (!examId) return setErr('Select an exam first.');
     if (!roll.trim()) return setErr('Roll number is required.');
     if (marks === '' || isNaN(Number(marks)) || Number(marks) < 0) return setErr('Enter valid marks (0 or more).');
     setSaving(true);
     try {
-      const d = await apiFetch('/admin/results/marks', { method: 'PUT', body: JSON.stringify({ examId, rollNumber: roll.trim().toUpperCase(), marks: Number(marks) }) });
-      setMsg(d?.message || 'Marks saved.');
+      const r = roll.trim().toUpperCase();
+      const d = await apiFetch('/admin/results/marks', { method: 'PUT', body: JSON.stringify({ examId, rollNumber: r, marks: Number(marks) }) });
+      toast(d?.message || `Marks saved for ${r}.`);
       setRoll(''); setMarks('');
       onSaved && onSaved();
     } catch (e2) { setErr(e2.message || 'Failed to save marks'); }
     finally { setSaving(false); }
   };
   return (
-    <div className="card adm-section">
-      <h3>Enter / Correct Marks</h3>
-      <Alert message={msg} onClose={() => setMsg('')} />
-      {err && <Alert type="error" message={err} />}
+    <Card title="Enter or correct marks">
+      {!examId && <p className="muted small">Choose an exam above to enter marks.</p>}
       <form className="adm-form" onSubmit={submit} noValidate>
-        <label>Roll Number<input value={roll} onChange={e => setRoll(e.target.value)} placeholder="FA24-BCS-001" /></label>
-        <label>Marks<input type="number" min="0" step="0.5" value={marks} onChange={e => setMarks(e.target.value)} /></label>
-        <div className="adm-actions"><button className="btn btn-primary" type="submit" disabled={saving || !examId}>{saving ? 'Saving...' : 'Save Marks'}</button></div>
+        <Field label="Roll number">{id => <Input id={id} value={roll} onChange={e => setRoll(e.target.value)} placeholder="FA24-BCS-001" disabled={!examId} />}</Field>
+        <Field label="Marks" hint="Halves allowed, e.g. 42.5">{id => <Input id={id} className="num" type="number" min="0" step="0.5" value={marks} onChange={e => setMarks(e.target.value)} disabled={!examId} />}</Field>
+        {err && <div className="full"><Alert type="error" message={err} onClose={() => setErr('')} /></div>}
+        <div className="full adm-actions">
+          <Button type="submit" icon={Save} loading={saving} disabled={!examId} disabledReason="Choose an exam first">Save marks</Button>
+        </div>
       </form>
-    </div>
+    </Card>
   );
 }
 
 export function ResultsPanel({ canPublish = true }) {
+  const toast = useToast();
   const { exams, loading: eLoading, error: eErr, reload } = useExamOptions();
   const [examId, setExamId] = useState('');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [msg, setMsg] = useState('');
+  const [actErr, setActErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [dl, setDl] = useState(false);
+  const [confirm, setConfirm] = useState(false);
 
   const load = async (id = examId) => {
     if (!id) { setData(null); return; }
@@ -77,90 +85,106 @@ export function ResultsPanel({ canPublish = true }) {
 
   const toggle = async () => {
     const publish = !data?.exam?.isResultPublished;
-    setBusy(true); setError(''); setMsg('');
+    setBusy(true); setActErr('');
     try {
       const d = await apiFetch('/admin/results/publish', { method: 'PATCH', body: JSON.stringify({ examId, publish }) });
-      setMsg(d?.message || (publish ? 'Results published to students.' : 'Results hidden from students.'));
+      toast(d?.message || (publish ? 'Results published to students.' : 'Results hidden from students.'));
+      setConfirm(false);
       await load();
-    } catch (e) { setError(e.message || 'Failed to update'); }
+    } catch (e) { setActErr(e.message || 'Failed to update'); }
     finally { setBusy(false); }
   };
 
   const csv = async () => {
-    setDl(true); setError('');
-    try { await downloadCsv(`/admin/results?examId=${encodeURIComponent(examId)}&format=csv`, `results-${data?.exam?.courseCode || examId}.csv`); }
-    catch (e) { setError(e.message); }
+    setDl(true); setActErr('');
+    try {
+      const name = `results-${data?.exam?.courseCode || examId}.csv`;
+      await downloadCsv(`/admin/results?examId=${encodeURIComponent(examId)}&format=csv`, name);
+      toast(`Downloaded ${name}`);
+    }
+    catch (e) { setActErr(e.message); }
     finally { setDl(false); }
   };
 
   const s = data?.summary;
   const pub = data?.exam?.isResultPublished;
+  const fmt1 = v => (v != null ? Number(v).toFixed(1) : '–');
+  const outOf = s?.totalMarks != null ? `out of ${s.totalMarks}` : undefined;
+
+  const columns = [
+    { key: 'rollNumber', label: 'Roll no', sort: true, render: r => <span className="num">{r.rollNumber}</span> },
+    { key: 'name', label: 'Name', sort: true },
+    { key: 'marks', label: 'Marks', sort: r => Number(r.marks), align: 'right', render: r => <span className="num">{r.marks} / {r.totalMarks}</span> },
+    { key: 'percentage', label: 'Percent', sort: r => Number(r.percentage ?? -1), align: 'right', render: r => <span className="num">{r.percentage != null ? `${Number(r.percentage).toFixed(1)}%` : '–'}</span> },
+    { key: 'grade', label: 'Grade', sort: true, render: r => r.grade === 'F' ? <Badge tone="danger">F</Badge> : <strong>{r.grade}</strong> },
+  ];
+
   return (
     <>
-      <div className="card adm-section">
-        <h3>Select Exam</h3>
+      <Card title="Exam">
         <ErrorBox message={eErr} onRetry={reload} />
-        {eLoading ? <Loading text="Loading exams..." /> : exams.length === 0 ? <Empty text="No exams found." /> : (
-          <div className="filters-row">
-            <label className="filter-item" style={{ flex: 1 }}>
-              <span>Exam</span>
-              <select value={examId} onChange={e => { setExamId(e.target.value); setMsg(''); load(e.target.value); }}>
-                <option value="">Select an exam...</option>
-                {exams.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}
-              </select>
-            </label>
-            {examId && data && (
-              <div className="adm-actions">
-                {canPublish && <button className={`btn ${pub ? 'btn-danger' : 'btn-primary'}`} onClick={toggle} disabled={busy}>{busy ? 'Saving...' : pub ? 'Hide Results' : 'Publish Results'}</button>}
-                <button className="btn btn-secondary" onClick={csv} disabled={dl}>{dl ? 'Downloading...' : 'Download CSV'}</button>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+        {eLoading ? <Skeleton h={40} /> : !eErr && (exams.length === 0
+          ? <EmptyState icon={FileQuestion} title="No exams yet" text="Results appear once an online exam or date sheet entry exists." />
+          : (
+            <div className="adm-toolbar" style={{ marginBottom: 0 }}>
+              <Field label="Choose an exam">{id => (
+                <Select id={id} value={examId} onChange={e => { setExamId(e.target.value); setActErr(''); load(e.target.value); }}>
+                  <option value="">Choose an exam…</option>
+                  {exams.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}
+                </Select>
+              )}</Field>
+              {examId && data && (
+                <div className="adm-actions">
+                  {canPublish && (pub
+                    ? <Button variant="secondary" icon={EyeOff} onClick={() => setConfirm(true)} disabled={busy}>Hide results</Button>
+                    : <Button icon={Eye} onClick={() => setConfirm(true)} disabled={busy}>Publish results</Button>)}
+                  <Button variant="secondary" icon={Download} loading={dl} onClick={csv}>Export CSV</Button>
+                </div>
+              )}
+            </div>
+          ))}
+      </Card>
 
-      <Alert message={msg} onClose={() => setMsg('')} />
+      <Alert type="error" message={actErr} onClose={() => setActErr('')} />
       <ErrorBox message={error} onRetry={examId ? () => load() : null} />
 
-      {examId && (
-        <div className="card adm-section">
-          {loading ? <Loading text="Loading results..." /> : data && (
-            <>
-              <div className="card-header-row">
-                <h3 style={{ margin: 0 }}>{data.exam?.courseCode} - {data.exam?.title}</h3>
-                {pub ? <span className="badge badge-paid">Visible to students</span> : <span className="badge badge-pending">Hidden</span>}
-              </div>
-              {s && (
-                <div className="adm-stats">
-                  <div className="adm-stat"><div className="lbl">Students</div><div className="val">{s.count ?? 0}</div></div>
-                  <div className="adm-stat"><div className="lbl">Average</div><div className="val">{s.average != null ? Number(s.average).toFixed(1) : '-'}</div></div>
-                  <div className="adm-stat good"><div className="lbl">Highest</div><div className="val">{s.highest ?? '-'}</div></div>
-                  <div className="adm-stat bad"><div className="lbl">Lowest</div><div className="val">{s.lowest ?? '-'}</div></div>
-                  <div className="adm-stat"><div className="lbl">Total Marks</div><div className="val">{s.totalMarks ?? '-'}</div></div>
-                </div>
-              )}
-              {(data.results || []).length === 0 ? <Empty text="No results yet for this exam." /> : (
-                <div className="table-wrap">
-                  <table className="table adm-table-sm">
-                    <thead><tr><th>Roll No</th><th>Name</th><th>Marks</th><th>%</th><th>Grade</th></tr></thead>
-                    <tbody>
-                      {data.results.map(r => (
-                        <tr key={r.id || r.rollNumber}>
-                          <td>{r.rollNumber}</td><td>{r.name}</td><td>{r.marks} / {r.totalMarks}</td>
-                          <td>{r.percentage != null ? `${Number(r.percentage).toFixed(1)}%` : '-'}</td>
-                          <td><strong className={r.grade === 'F' ? 'adm-text-bad' : ''}>{r.grade}</strong></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </>
+      {examId && (loading ? (
+        <>
+          <div className="stats">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} h={82} />)}</div>
+          <Card><TableSkeleton rows={6} /></Card>
+        </>
+      ) : data && (
+        <>
+          {s && (
+            <div className="stats">
+              <StatCard icon={Users} label="Students" value={s.count ?? 0} />
+              <StatCard icon={Sigma} label="Average" value={fmt1(s.average)} hint={outOf} />
+              <StatCard icon={ArrowUp} label="Highest" value={s.highest ?? '–'} tone="success" hint={outOf} />
+              <StatCard icon={ArrowDown} label="Lowest" value={s.lowest ?? '–'} tone="danger" hint={outOf} />
+            </div>
           )}
-        </div>
-      )}
+          <Card title={`${data.exam?.courseCode || ''} ${data.exam?.title || ''}`.trim() || 'Results'}
+            actions={pub ? <Badge tone="success">Visible to students</Badge> : <Badge tone="warn">Hidden from students</Badge>}>
+            {(data.results || []).length === 0
+              ? <EmptyState icon={BarChart3} title="No results yet for this exam" text="Enter marks below or wait for students to submit." />
+              : <DataTable columns={columns} rows={data.results} rowKey={r => r.id || r.rollNumber} />}
+          </Card>
+        </>
+      ))}
 
       <MarksEntryForm examId={examId} onSaved={() => load()} />
+
+      <Dialog open={confirm} onClose={() => !busy && setConfirm(false)} title={pub ? 'Hide these results from students?' : 'Publish these results to students?'}
+        actions={<>
+          <Button variant="secondary" disabled={busy} onClick={() => setConfirm(false)}>Cancel</Button>
+          <Button variant={pub ? 'danger' : 'primary'} icon={pub ? EyeOff : Eye} loading={busy} onClick={toggle}>{pub ? 'Hide results' : 'Publish results'}</Button>
+        </>}>
+        <p className="muted">
+          {pub
+            ? `Students will no longer see their marks for ${data?.exam?.courseCode || 'this exam'}. You can publish again at any time.`
+            : <>Students will see their marks and grade for {data?.exam?.courseCode || 'this exam'}. <span className="num">{s?.count ?? 0}</span> results will become visible.</>}
+        </p>
+      </Dialog>
     </>
   );
 }
@@ -168,8 +192,7 @@ export function ResultsPanel({ canPublish = true }) {
 export default function AdminPublishResults() {
   return (
     <div className="page">
-      <h2>Publish Results</h2>
-      <p className="muted">Review results, enter or correct marks, publish or hide, and export CSV.</p>
+      <PageHeader title="Publish results" description="Review results, enter or correct marks, publish or hide them, and export CSV." />
       <ResultsPanel canPublish />
     </div>
   );

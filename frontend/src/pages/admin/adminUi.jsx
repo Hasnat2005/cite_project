@@ -1,45 +1,38 @@
+// Thin compatibility layer: admin/teacher pages use the shared design system in src/ui.
+// Keeps the old helper names (ErrorBox, Empty, Alert with `message`) working, plus CSV + date helpers.
 import { getToken } from '../../api';
+import { Alert as UiAlert, EmptyState, ErrorState, SkeletonRows } from '../../ui';
 
-export function Loading({ text = 'Loading...' }) {
-  return <div className="adm-loading" role="status"><span className="adm-spinner" />{text}</div>;
-}
+export {
+  Button, Field, Input, Select, Card, PageHeader, StatCard, Badge, Loading, Skeleton, SkeletonRows,
+  EmptyState, ErrorState, Tabs, Dialog, Drawer, useToast, DataTable, Pagination, SeatMeter, fmtDate, fmtDateTime,
+} from '../../ui';
 
+/** ErrorState that renders nothing when there is no message. */
 export function ErrorBox({ message, onRetry }) {
   if (!message) return null;
-  return (
-    <div className="alert alert-error adm-alert-row" role="alert">
-      <span>{message}</span>
-      {onRetry && <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry}>Retry</button>}
-    </div>
-  );
+  return <ErrorState message={message} onRetry={onRetry} />;
 }
 
-export function Empty({ text = 'Nothing to show.' }) {
-  return <div className="adm-empty">{text}</div>;
+export function Empty({ text = 'Nothing to show yet.', icon, action }) {
+  return <EmptyState title={text} icon={icon} action={action} />;
 }
 
-export function Alert({ type = 'success', message, onClose }) {
-  if (!message) return null;
-  return (
-    <div className={`alert ${type === 'error' ? 'alert-error' : 'alert-success'} adm-alert-row`} role={type === 'error' ? 'alert' : 'status'}>
-      <span>{message}</span>
-      {onClose && <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>Dismiss</button>}
-    </div>
-  );
+/** Shared Alert that also accepts the legacy `message` prop and hides when empty. */
+export function Alert({ type = 'success', message, children, ...rest }) {
+  const body = children ?? message;
+  if (!body) return null;
+  return <UiAlert type={type} {...rest}>{body}</UiAlert>;
 }
 
-export function Pagination({ page, pages, total, onPage, disabled }) {
-  const p = page || 1; const ps = pages || 1;
-  return (
-    <div className="pagination-row">
-      <div className="muted">Total: {total ?? 0} | Page {p} of {ps}</div>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" className="btn btn-secondary" disabled={p <= 1 || disabled} onClick={() => onPage(p - 1)}>Prev</button>
-        <button type="button" className="btn btn-secondary" disabled={p >= ps || disabled} onClick={() => onPage(p + 1)}>Next</button>
-      </div>
-    </div>
-  );
+/** Skeleton block shaped like a table, for loading states. */
+export function TableSkeleton({ rows = 5 }) {
+  return <div className="adm-skel"><SkeletonRows rows={rows} /></div>;
 }
+
+export const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8];
+
+export const money = (n) => `Rs. ${Number(n || 0).toLocaleString()}`;
 
 export async function downloadCsv(path, filename) {
   const res = await fetch(`/api${path}`, { headers: { Authorization: `Bearer ${getToken()}` } }).catch(() => {
@@ -58,16 +51,6 @@ export async function downloadCsv(path, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function fmtDate(d) {
-  if (!d) return '-';
-  const x = new Date(d);
-  return isNaN(x) ? String(d) : x.toLocaleDateString();
-}
-export function fmtDateTime(d) {
-  if (!d) return '-';
-  const x = new Date(d);
-  return isNaN(x) ? String(d) : x.toLocaleString();
-}
 // ISO -> value for <input type="datetime-local">
 export function toLocalInput(d) {
   if (!d) return '';
