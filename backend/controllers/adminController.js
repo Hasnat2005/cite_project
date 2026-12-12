@@ -279,7 +279,7 @@ async function publishDateSheet(req, res, next) {
     const sheet = await Exam.find(dateSheetFilter).lean();
     const clashes = [];
     sheet.forEach(e => findClashes(e, sheet).forEach(c => clashes.push({ courseCode: e.courseCode, ...c })));
-    if (clashes.length) return res.status(409).json({ code: 'CLASH', message: `Cannot publish: ${clashes.length / 2} clash(es) must be resolved first.`, clashes });
+    if (clashes.length) return res.status(409).json({ code: 'CLASH', message: "Cannot publish: resolve the clashes listed below first (edit the entries, then publish again).", clashes });
     const r = await Exam.updateMany({ ...dateSheetFilter, isDateSheetPublished: false }, { $set: { isDateSheetPublished: true } });
     res.json({ message: `Date sheet published (${r.modifiedCount} entries).` });
   } catch (e) { next(e); }

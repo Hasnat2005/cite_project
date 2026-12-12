@@ -83,8 +83,8 @@ async function loadEligible(req, res) {
   if (!mongoose.Types.ObjectId.isValid(id)) { res.status(400).json({ message: 'Invalid exam id.' }); return null; }
   const exam = await Exam.findById(id).lean();
   if (!exam || !exam.questions?.length) { res.status(404).json({ message: 'Exam not found.' }); return null; }
-  if (!(await isRegisteredIn(req.user._id, exam.course))) { res.status(403).json({ code: 'NOT_REGISTERED', message: 'You are not registered in this course, so you cannot take this exam.' }); return null; }
   if (!(await isFeePaid(req.user._id))) { res.status(403).json({ code: 'FEE_UNPAID', message: 'Exam entry blocked: fee unpaid.' }); return null; }
+  if (!(await isRegisteredIn(req.user._id, exam.course))) { res.status(403).json({ code: 'NOT_REGISTERED', message: 'You are not registered in this course, so you cannot take this exam.' }); return null; }
   return exam;
 }
 
