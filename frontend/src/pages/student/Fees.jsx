@@ -1,20 +1,27 @@
 import { useEffect, useState } from 'react';
+import { CreditCard, ReceiptText, RefreshCw } from 'lucide-react';
 import { apiFetch } from '../../api';
+import { useAuth } from '../../auth/AuthContext';
+import { Alert, Badge, Button, Card, ChallanDocument, Dialog, EmptyState, ErrorState, PageHeader, Skeleton, fmtDate, useToast } from '../../ui';
+import '../groupA.css';
 
-function StatusBadge({ status }) {
-  const map = { paid: 'badge-paid', generated: 'badge-pending', rejected: 'badge-rejected' };
-  const label = { paid: 'Paid', generated: 'Unpaid (Generated)', rejected: 'Rejected' };
-  return <span className={`badge ${map[status] || ''}`}>{label[status] || status}</span>;
-}
+const money = (n) => `Rs. ${Number(n || 0).toLocaleString('en-PK')}`;
+
+const STATUS = {
+  paid: <Badge tone="success">Paid</Badge>,
+  generated: <Badge tone="warn">Unpaid</Badge>,
+  rejected: <Badge tone="danger">Rejected</Badge>,
+};
 
 export default function StudentFees() {
+  const { user } = useAuth();
+  const toast = useToast();
   const [challan, setChallan] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [paying, setPaying] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [message, setMessage] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [justPaid, setJustPaid] = useState(false);
 
   const load = async () => {
     setLoading(true); setError('');
@@ -33,14 +40,16 @@ export default function StudentFees() {
 
   const doPay = async () => {
     if (!challan) return;
-    setPaying(true); setMessage(''); setError('');
+    setPaying(true); setError('');
     try {
       const data = await apiFetch(`/fees/pay/${challan.id}`, { method: 'POST' });
       setChallan(data.challan);
-      setMessage(data.message || 'Payment successful.');
       setConfirmOpen(false);
+      setJustPaid(true);
+      toast(data.message || 'Payment successful.', 'success');
     } catch (e) {
       setError(e.message || 'Payment failed');
+      setConfirmOpen(false);
       // refresh in case state changed
       try { const d = await apiFetch('/fees/my-challan'); setChallan(d.challan); } catch (_) {}
     } finally {
@@ -48,89 +57,79 @@ export default function StudentFees() {
     }
   };
 
-  const copyCode = async () => {
-    if (!challan?.verificationCode) return;
-    try {
-      await navigator.clipboard.writeText(challan.verificationCode);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      setCopied(false);
-    }
-  };
-
   return (
     <div className="page">
-      <h2>Fee & Challan</h2>
-      <p className="muted">View your semester challan and complete simulated payment.</p>
+      <PageHeader title="Fee and challan" description="Your semester challan, its amount and due date. Payment here is simulated."
+        actions={<Button variant="secondary" icon={RefreshCw} onClick={load} disabled={loading || paying}>Refresh</Button>} />
 
-      {loading && <div className="card"><p>Loading challan...</p></div>}
-      {!loading && error && (
-        <div className="card">
-          <div className="alert alert-error">{error}</div>
-          <button className="btn btn-secondary" onClick={load}>Retry</button>
+      {loading && !challan && (
+        <div aria-label="Loading challan" role="status">
+          <div className="card"><div className="ga-fee-figs"><div style={{ display: 'grid', gap: 8 }}><Skeleton h={12} w={80} /><Skeleton h={40} w={200} /></div><div style={{ display: 'grid', gap: 8 }}><Skeleton h={12} w={80} /><Skeleton h={28} w={140} /></div></div></div>
+          <Skeleton h={280} style={{ borderRadius: 'var(--r-doc)', maxWidth: 720 }} />
         </div>
       )}
+
+      {!loading && error && !challan && <ErrorState message={error} onRetry={load} />}
 
       {!loading && !error && !challan && (
-        <div className="card"><p>No challan found for your account.</p></div>
+        <Card><EmptyState icon={ReceiptText} title="No challan for your account yet" text="It appears here once the accounts office issues your semester challan." /></Card>
       )}
 
-      {!loading && challan && (
-        <div className="card">
-          {message && <div className="alert alert-success">{message}</div>}
-          {error && <div className="alert alert-error">{error}</div>}
-
+      {challan && (
+        <>
+          {error && <Alert type="error" title="Payment didn't go through" onClose={() => setError('')}>{error}</Alert>}
           {challan.feeDefaulter && challan.status !== 'paid' && (
-            <div className="alert alert-error" style={{marginBottom: 14}}>
-              Fee defaulter flag is set on your account. Please clear dues.
-            </div>
+            <Alert type="warn" title="Fee defaulter flag is set">Registration and exams stay locked until this challan is paid.</Alert>
           )}
 
-          <div className="card-header-row">
-            <h3 style={{margin:0}}>Current Challan</h3>
-            <StatusBadge status={challan.status} />
-          </div>
-
-          <div className="kv"><span>Challan Number</span><strong>{challan.challanNumber}</strong></div>
-          <div className="kv"><span>Term</span><strong>{challan.term}</strong></div>
-          <div className="kv"><span>Amount</span><strong>Rs. {Number(challan.amount).toLocaleString()}</strong></div>
-          <div className="kv"><span>Due Date</span><strong>{challan.dueDate || '-'}</strong></div>
-          <div className="kv"><span>Status</span><strong>{challan.status}</strong></div>
-          <div className="kv"><span>Paid At</span><strong>{challan.paidAt ? new Date(challan.paidAt).toLocaleString() : '-'}</strong></div>
-
-          {challan.status === 'paid' && challan.verificationCode && (
-            <div className="verify-code-box">
-              <div className="muted" style={{marginBottom:6}}>Verification Code (keep this for verification)</div>
-              <div className="code-row">
-                <code className="code-big">{challan.verificationCode}</code>
-                <button className="btn btn-secondary" onClick={copyCode}>{copied ? 'Copied' : 'Copy'}</button>
+          <Card>
+            <div className="ga-fee-summary">
+              <div className="ga-fee-figs">
+                <div>
+                  <div className="ga-fig-label">Amount</div>
+                  <div className="ga-fig-amount">{money(challan.amount)}</div>
+                </div>
+                <div>
+                  <div className="ga-fig-label">{challan.status === 'paid' ? 'Paid on' : 'Due date'}</div>
+                  <div className="ga-fig-date">{challan.status === 'paid' ? (challan.paidAt ? new Date(challan.paidAt).toLocaleDateString([], { dateStyle: 'medium' }) : '–') : (challan.dueDate ? fmtDate(challan.dueDate) : '–')}</div>
+                </div>
+                <div>
+                  <div className="ga-fig-label">Status</div>
+                  <div style={{ marginTop: 6 }}>{STATUS[challan.status] || <Badge>{challan.status}</Badge>}</div>
+                </div>
+              </div>
+              <div className="ga-fee-actions">
+                {challan.status === 'generated' && (
+                  <Button icon={CreditCard} onClick={() => setConfirmOpen(true)} disabled={paying}>Pay {money(challan.amount)}</Button>
+                )}
+                {challan.status === 'generated' && <span className="field-hint">Simulated payment. No real money moves.</span>}
+                {challan.status === 'rejected' && <span className="small muted">Rejected by the accounts office. It can't be paid online. Contact them for a new challan.</span>}
+                {challan.status === 'paid' && <span className="small muted">Keep the verification code below. Anyone can check it on the Verify page.</span>}
               </div>
             </div>
-          )}
+          </Card>
 
-          <div style={{marginTop: 18, display:'flex', gap:10, flexWrap:'wrap'}}>
-            {challan.status === 'generated' && !confirmOpen && (
-              <button className="btn btn-primary" onClick={() => setConfirmOpen(true)}>Pay Now (Simulated)</button>
-            )}
-            {challan.status === 'rejected' && (
-              <div className="muted">This challan was rejected by admin and cannot be paid online.</div>
-            )}
-            <button className="btn btn-secondary" onClick={load} disabled={loading || paying}>Refresh</button>
+          <div className="ga-doc-wrap">
+            <ChallanDocument challan={challan} studentName={user?.name} rollNumber={user?.rollNumber} sealAnimate={justPaid} />
           </div>
-
-          {confirmOpen && challan.status === 'generated' && (
-            <div className="confirm-box">
-              <h4>Confirm Simulated Payment</h4>
-              <p>You are about to mark challan <strong>{challan.challanNumber}</strong> (Rs. {Number(challan.amount).toLocaleString()}) as paid. This is a simulated payment (no real gateway).</p>
-              <div style={{display:'flex', gap:10, flexWrap:'wrap'}}>
-                <button className="btn btn-primary" onClick={doPay} disabled={paying}>{paying ? 'Processing...' : 'Confirm Pay'}</button>
-                <button className="btn btn-secondary" onClick={() => setConfirmOpen(false)} disabled={paying}>Cancel</button>
-              </div>
-            </div>
-          )}
-        </div>
+        </>
       )}
+
+      <Dialog open={confirmOpen && challan?.status === 'generated'} onClose={() => { if (!paying) setConfirmOpen(false); }} title="Confirm payment"
+        actions={<>
+          <Button variant="secondary" onClick={() => setConfirmOpen(false)} disabled={paying}>Cancel</Button>
+          <Button icon={CreditCard} onClick={doPay} loading={paying}>{paying ? 'Paying…' : 'Pay now'}</Button>
+        </>}>
+        {challan && (<>
+          <div className="ga-fig-label">Amount</div>
+          <div className="ga-confirm-amount">{money(challan.amount)}</div>
+          <dl className="kv">
+            <dt>Challan number</dt><dd className="mono">{challan.challanNumber}</dd>
+            {challan.term && <><dt>Term</dt><dd>{challan.term}</dd></>}
+          </dl>
+          <Alert type="info" title="This is a simulated payment">No gateway is contacted and no money is charged. The challan is marked as paid and gets a verification code.</Alert>
+        </>)}
+      </Dialog>
     </div>
   );
 }
