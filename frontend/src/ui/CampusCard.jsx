@@ -1,11 +1,11 @@
 // Campus photo + free OpenStreetMap embed (no API key, no user data sent).
 import { MapPin } from 'lucide-react';
 
-const LAT = 33.6518, LON = 73.1566; // COMSATS University Islamabad (approx.)
+const LAT = 34.1986, LON = 73.2420; // COMSATS University, Abbottabad campus (approx.)
 const d = 0.006;
 const MAP = `https://www.openstreetmap.org/export/embed.html?bbox=${LON - d}%2C${LAT - d}%2C${LON + d}%2C${LAT + d}&layer=mapnik&marker=${LAT}%2C${LON}`;
 
-export default function CampusCard({ photo = '/campus-3.jpg' }) {
+export default function CampusCard({ photo = '/campus-3.webp' }) {
   return (
     <section className="card campus-card" aria-labelledby="campus-h">
       <div className="campus-photo" style={{ backgroundImage: `url('${photo}')` }} role="img" aria-label="Campus photo" />
