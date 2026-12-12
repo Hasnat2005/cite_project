@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { apiFetch } from '../../api';
+import { Badge, ErrorBox, fmtDateTime, useApi } from '../../components/ui';
 
 function StatusBadge({ status }) {
   const map = { paid: 'badge-paid', generated: 'badge-pending', rejected: 'badge-rejected' };
@@ -76,6 +77,8 @@ export default function StudentDashboard() {
         )}
       </div>
 
+      <RegistrationCard />
+
       <div className="card" style={{marginTop:16}}>
         <h3>Next steps</h3>
         <ul className="plain-list">
@@ -84,6 +87,29 @@ export default function StudentDashboard() {
           <li>View your date sheet and results from the menu.</li>
         </ul>
       </div>
+    </div>
+  );
+}
+
+function RegistrationCard() {
+  const { data, error, loading, reload } = useApi('/registrations/my');
+  return (
+    <div className="card" style={{marginTop:16}}>
+      <div className="card-header-row">
+        <h3 style={{margin:0}}>Registration</h3>
+        <Link to="/student/registration" className="btn btn-secondary">Open Registration</Link>
+      </div>
+      {loading && !data && <p className="muted">Loading registration status...</p>}
+      {error && <ErrorBox message={error} onRetry={reload} />}
+      {data && (
+        <>
+          <div className="kv"><span>Window</span><strong>{data.windowOpen ? <Badge tone="success">Open</Badge> : <Badge tone="danger">Closed</Badge>}</strong></div>
+          {data.window && <div className="kv"><span>Window period</span><strong>{fmtDateTime(data.window.startTime)} – {fmtDateTime(data.window.endTime)}</strong></div>}
+          <div className="kv"><span>Your slot</span><strong>{data.slot ? `${fmtDateTime(data.slot.slotStart)}${data.slot.started ? ' (started)' : ''}` : 'Not assigned'}</strong></div>
+          <div className="kv"><span>Credits</span><strong>{data.totalCredits} / {data.maxCredits}</strong></div>
+          <div className="kv"><span>Courses</span><strong>{(data.registrations || []).filter(r => r.status === 'registered').length} registered, {(data.registrations || []).filter(r => r.status === 'waitlisted').length} waitlisted</strong></div>
+        </>
+      )}
     </div>
   );
 }
