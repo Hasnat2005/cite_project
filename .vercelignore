@@ -1,0 +1,8 @@
+dataset
+design
+pictures
+backend/seed-data
+SECRETS.local.md
+HANDOFF.md
+*.zip
+**/node_modules
