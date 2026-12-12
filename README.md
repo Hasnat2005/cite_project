@@ -102,3 +102,7 @@ Several published exams in the same course and semester are combined (sum of mar
 - Teacher is not linked to specific courses in the dataset, so the teacher can create online exams / enter marks for any course.
 - Student clash detection groups students by semester.
 - Notifications are in-app only (no email). Optional extras (QR, PDF, Socket.IO) not implemented.
+
+## Deployment (Render, free)
+
+`render.yaml` defines one Node web service: build `npm run build` (installs both apps and builds the frontend), start `npm start` (Express serves the API and `frontend/dist`). In Render: New > Blueprint > this repo, then set `MONGODB_URI`. In Atlas allow network access from 0.0.0.0/0. Seed the database once from a local machine with `npm run seed`.
