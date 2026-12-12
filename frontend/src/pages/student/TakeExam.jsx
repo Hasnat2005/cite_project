@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AlertTriangle, CheckCircle2, ClipboardList, Clock, Loader2, Lock, Send, Wallet } from 'lucide-react';
 import { apiFetch } from '../../api';
-import { Alert, Badge, Empty, ErrorBox, Loading, fmtDateTime, useApi } from '../../components/ui';
+import { Alert, Badge, Button, DataTable, Dialog, EmptyState, ErrorState, Loading, PageHeader, SkeletonRows, Card, fmtDateTime, useApi } from '../../ui';
+import './groupB.css';
 
 function fmtClock(ms) {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -11,6 +13,7 @@ function fmtClock(ms) {
 }
 
 const STATE_TONE = { upcoming: 'info', open: 'success', closed: 'neutral' };
+const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 function ExamRunner({ examId, attempt, onDone }) {
   const offsetRef = useRef(new Date(attempt.serverNow).getTime() - Date.now());
@@ -29,6 +32,12 @@ function ExamRunner({ examId, attempt, onDone }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const submittedRef = useRef(false);
+
+  // Focus layout: hide app navigation while the exam is running.
+  useEffect(() => {
+    document.body.classList.add('gb-exam-focus');
+    return () => document.body.classList.remove('gb-exam-focus');
+  }, []);
 
   const submit = useCallback(async (auto) => {
     if (submittedRef.current) return;
@@ -76,72 +85,134 @@ function ExamRunner({ examId, attempt, onDone }) {
     }
   };
 
+  const isAnswered = (i) => answers[i] !== null && answers[i] !== undefined;
   const answered = answers.filter(a => a !== null && a !== undefined).length;
+  const total = attempt.questions.length;
   const low = remaining <= 60000;
-  const anySaving = Object.values(saveState).includes('saving');
+  const warn = remaining <= 5 * 60000;
+  const states = Object.values(saveState);
+  const anySaving = states.includes('saving');
+  const anyError = states.includes('error');
+  const unanswered = attempt.questions.filter(q => !isAnswered(q.index));
+
+  const jump = (i) => {
+    const el = document.getElementById(`gbq-${i}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
+    el.focus({ preventScroll: true });
+  };
+
+  const save = anyError ? { cls: 'error', icon: AlertTriangle, text: 'Not saved' }
+    : anySaving ? { cls: 'saving', icon: Loader2, text: 'Saving' }
+    : { cls: 'saved', icon: CheckCircle2, text: states.length ? 'Saved' : 'Answers save automatically' };
+  const SaveIcon = save.icon;
 
   return (
-    <div className="page">
-      <div className={'exam-timer' + (low ? ' low' : '')} role="timer" aria-live={low ? 'assertive' : 'off'}>
-        <div>
-          <div style={{ fontSize: 12, opacity: 0.85 }}>{attempt.courseCode} · {attempt.title}</div>
-          <div className="time">{fmtClock(remaining)}</div>
+    <div className="page gb-exam">
+      <div className={'gb-timerbar' + (low ? ' is-danger' : warn ? ' is-warning' : '')}>
+        <div className="gb-timer" role="timer" aria-live={low ? 'assertive' : 'off'} aria-label={`Time left ${fmtClock(remaining)}`}>
+          <Clock aria-hidden />
+          <div style={{ minWidth: 0 }}>
+            <div className="gb-time num">{fmtClock(remaining)}</div>
+            <div className="gb-timer-sub">{attempt.courseCode} · {attempt.title}</div>
+          </div>
         </div>
-        <div style={{ textAlign: 'right', fontSize: 13 }}>
-          <div>{answered}/{attempt.questions.length} answered</div>
-          <div>{anySaving ? 'Saving...' : 'All answers saved'}</div>
+        <div className="gb-timer-side">
+          <span className="num">{answered}/{total} answered</span>
+          <span className={`gb-save gb-save-${save.cls}`} aria-live="polite"><SaveIcon className={save.cls === 'saving' ? 'spin' : undefined} aria-hidden />{save.text}</span>
+          <Button size="sm" icon={Send} disabled={submitting || remaining <= 0} onClick={() => setConfirming(true)}>Review</Button>
         </div>
       </div>
 
-      {error && <Alert type="error" onClose={() => setError('')}>{error}</Alert>}
-      {submitting && <Alert type="info">Submitting your exam...</Alert>}
+      {error && <Alert type="error" title="Answer not saved" onClose={() => setError('')}>{error}</Alert>}
+      {submitting && <Alert type="info" title="Submitting your exam">Keep this page open until it finishes.</Alert>}
+      {low && !submitting && <Alert type="error" title="Less than a minute left">Your answers will be submitted automatically when the timer reaches zero.</Alert>}
 
-      {attempt.questions.map(q => {
-        const st = saveState[q.index];
-        return (
-          <div className="card question" key={q.index}>
-            <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
-              <strong>Question {q.index + 1}</strong>
-              <span className="row">
-                <span className="muted" style={{ fontSize: 12, margin: 0 }}>{q.marks} mark{q.marks === 1 ? '' : 's'}</span>
-                {st === 'saving' && <span className="save-state muted">Saving...</span>}
-                {st === 'saved' && <Badge tone="success">Saved</Badge>}
-                {st === 'error' && <Badge tone="danger">Not saved</Badge>}
-              </span>
+      <div className="gb-exam-grid">
+        <nav className="card gb-nav-card" aria-label="Question navigator">
+          <h2>Questions</h2>
+          <div className="gb-qnav">
+            {attempt.questions.map(q => {
+              const st = saveState[q.index];
+              const done = isAnswered(q.index);
+              return (
+                <button key={q.index} type="button" className={'gb-qbtn num' + (st === 'error' ? ' is-error' : done ? ' is-answered' : '')}
+                  aria-label={`Question ${q.index + 1}, ${st === 'error' ? 'not saved' : done ? 'answered' : 'unanswered'}`} onClick={() => jump(q.index)}>
+                  {q.index + 1}
+                </button>
+              );
+            })}
+          </div>
+          <div className="gb-legend" aria-hidden>
+            <span><i className="is-answered" />Answered</span>
+            <span><i />Unanswered</span>
+          </div>
+        </nav>
+
+        <div style={{ minWidth: 0 }}>
+          {attempt.questions.map(q => {
+            const st = saveState[q.index];
+            return (
+              <section className="gb-question" key={q.index} id={`gbq-${q.index}`} tabIndex={-1} aria-labelledby={`gbq-${q.index}-t`}>
+                <div className="gb-question-head">
+                  <strong style={{ color: 'var(--text)' }}>Question {q.index + 1} of {total}</strong>
+                  <span className="row" style={{ gap: 8 }}>
+                    <span className="num">{q.marks} mark{q.marks === 1 ? '' : 's'}</span>
+                    {st === 'saving' && <span className="gb-save gb-save-saving"><Loader2 className="spin" aria-hidden />Saving</span>}
+                    {st === 'saved' && <Badge tone="success">Saved</Badge>}
+                    {st === 'error' && <Badge tone="danger">Not saved</Badge>}
+                  </span>
+                </div>
+                <h3 id={`gbq-${q.index}-t`}>{q.text}</h3>
+                <div role="radiogroup" aria-labelledby={`gbq-${q.index}-t`}>
+                  {q.options.map((opt, oi) => (
+                    <label key={oi} className={'gb-option' + (answers[q.index] === oi ? ' is-selected' : '')}>
+                      <input
+                        type="radio"
+                        name={`q-${q.index}`}
+                        checked={answers[q.index] === oi}
+                        disabled={remaining <= 0 || submitting}
+                        onChange={() => choose(q.index, oi)}
+                      />
+                      <span>{opt}</span>
+                    </label>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+
+          <Card>
+            <div className="gb-exam-foot">
+              <span className="num muted">{answered} of {total} answered</span>
+              <Button icon={Send} disabled={submitting || remaining <= 0} onClick={() => setConfirming(true)}>Review and submit</Button>
             </div>
-            <h4>{q.text}</h4>
-            <div role="radiogroup" aria-label={`Question ${q.index + 1}`}>
-              {q.options.map((opt, oi) => (
-                <label key={oi} className={'option' + (answers[q.index] === oi ? ' selected' : '')}>
-                  <input
-                    type="radio"
-                    name={`q-${q.index}`}
-                    checked={answers[q.index] === oi}
-                    disabled={remaining <= 0 || submitting}
-                    onChange={() => choose(q.index, oi)}
-                  />
-                  <span>{opt}</span>
-                </label>
+          </Card>
+        </div>
+      </div>
+
+      <Dialog open={confirming} onClose={() => !submitting && setConfirming(false)} title="Review before submitting"
+        actions={<>
+          <Button variant="secondary" disabled={submitting} onClick={() => setConfirming(false)}>Keep working</Button>
+          <Button variant="danger" loading={submitting} onClick={() => submit(false)}>{submitting ? 'Submitting…' : 'Submit exam'}</Button>
+        </>}>
+        <p className="num">You answered <strong>{answered} of {total}</strong> questions. You can't change answers after submitting.</p>
+        {anyError && <Alert type="error" title="Some answers aren't saved">Go back and choose those options again before you submit.</Alert>}
+        {unanswered.length > 0 ? (
+          <>
+            <strong className="small">Unanswered ({unanswered.length})</strong>
+            <ul className="gb-unanswered">
+              {unanswered.map(q => (
+                <li key={q.index}>
+                  <Button variant="secondary" size="sm" className="num" onClick={() => { setConfirming(false); setTimeout(() => jump(q.index), 0); }}>
+                    Question {q.index + 1}
+                  </Button>
+                </li>
               ))}
-            </div>
-          </div>
-        );
-      })}
-
-      <div className="card">
-        {!confirming ? (
-          <button className="btn btn-primary" disabled={submitting || remaining <= 0} onClick={() => setConfirming(true)}>Submit exam</button>
-        ) : (
-          <div className="confirm-box" style={{ marginTop: 0 }}>
-            <h4>Submit now?</h4>
-            <p style={{ marginTop: 0 }}>You answered {answered} of {attempt.questions.length} questions. You cannot change answers after submitting.</p>
-            <div className="row">
-              <button className="btn btn-danger" disabled={submitting} onClick={() => submit(false)}>{submitting ? 'Submitting...' : 'Yes, submit'}</button>
-              <button className="btn btn-secondary" disabled={submitting} onClick={() => setConfirming(false)}>Keep working</button>
-            </div>
-          </div>
-        )}
-      </div>
+            </ul>
+          </>
+        ) : <Alert type="success" title="All questions answered">You're ready to submit.</Alert>}
+      </Dialog>
     </div>
   );
 }
@@ -187,70 +258,71 @@ export default function TakeExam() {
   const data = list.data;
   const exams = data?.exams || [];
 
+  const columns = [
+    { key: 'course', label: 'Course', render: e => <span className="gb-code">{e.courseCode}</span> },
+    { key: 'exam', label: 'Exam', render: e => <div>{e.title}<div className="small muted num">{e.questionCount} questions</div></div> },
+    { key: 'duration', label: 'Duration', render: e => <span className="num">{e.durationMinutes} min</span> },
+    { key: 'marks', label: 'Marks', render: e => <span className="num">{e.totalMarks}</span> },
+    { key: 'window', label: 'Window', render: e => <span className="small num">{fmtDateTime(e.opensAt)}<br />to {fmtDateTime(e.closesAt)}</span> },
+    {
+      key: 'status', label: 'Status', render: e => {
+        const done = e.attemptStatus === 'submitted' || e.attemptStatus === 'auto-submitted';
+        return (
+          <div>
+            {done ? <Badge tone="success">{e.attemptStatus === 'auto-submitted' ? 'Auto-submitted' : 'Submitted'}</Badge>
+              : e.attemptStatus === 'in_progress' ? <Badge tone="warn">In progress</Badge>
+              : <Badge tone={STATE_TONE[e.state]}>{e.state === 'open' ? 'Open' : e.state === 'upcoming' ? 'Upcoming' : 'Closed'}</Badge>}
+            {done && e.score != null && <div className="small num" style={{ marginTop: 4 }}>Score {e.score}/{e.totalMarks}</div>}
+          </div>
+        );
+      },
+    },
+    {
+      key: 'action', label: 'Action', render: e => {
+        const done = e.attemptStatus === 'submitted' || e.attemptStatus === 'auto-submitted';
+        if (done) return <span className="muted">–</span>;
+        if (e.state !== 'open') return <span className="gb-reason"><Lock aria-hidden />{e.state === 'upcoming' ? `Opens ${fmtDateTime(e.opensAt)}` : 'Closed'}</span>;
+        return (
+          <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
+            <Button size="sm" loading={starting === e.id} disabled={!!starting || !data.feePaid} disabledReason={!data.feePaid ? 'Fee unpaid' : undefined} onClick={() => start(e)}>
+              {starting === e.id ? 'Opening…' : e.attemptStatus === 'in_progress' ? 'Resume' : 'Take exam'}
+            </Button>
+            {!data.feePaid && <span className="gb-reason"><Wallet aria-hidden />Fee unpaid</span>}
+          </div>
+        );
+      },
+    },
+  ];
+
   return (
     <div className="page">
-      <h2>Take Exam</h2>
-      <p className="muted">Online quizzes and exams for your registered courses. Answers save automatically.</p>
+      <PageHeader title="Take exam" description="Online quizzes and exams for your registered courses. Answers save as you go, and the exam submits itself when time runs out." />
 
       {feedback && (
-        <Alert type={feedback.type} onClose={() => setFeedback(null)}>
-          <div><strong>{feedback.auto ? 'Time is up - exam auto-submitted. ' : ''}</strong>{feedback.message}</div>
+        <Alert type={feedback.type} title={feedback.auto ? 'Time is up: exam auto-submitted' : feedback.type === 'success' ? 'Exam submitted' : 'Exam not available'} onClose={() => setFeedback(null)}>
+          <div>{feedback.message}</div>
           {feedback.resultPublished && feedback.score != null && (
-            <div style={{ marginTop: 6 }}>Score: <strong>{feedback.score} / {feedback.totalMarks}</strong></div>
+            <div style={{ marginTop: 6 }}>Score: <strong className="num">{feedback.score} / {feedback.totalMarks}</strong></div>
           )}
           {feedback.status && !feedback.resultPublished && <div style={{ marginTop: 6 }}>Your score will appear once results are published.</div>}
         </Alert>
       )}
 
-      {list.loading && !data && <Loading text="Loading exams..." />}
-      {list.error && <ErrorBox message={list.error} onRetry={list.reload} />}
-      {starting && <Loading text="Opening exam..." />}
+      {list.loading && !data && <Card><SkeletonRows rows={4} /></Card>}
+      {list.error && <ErrorState message={list.error} onRetry={list.reload} />}
+      {starting && <Loading text="Opening exam…" />}
 
       {data && !data.feePaid && (
-        <div className="big-block" role="alert">Exam entry blocked: fee unpaid <div style={{ fontSize: 14, fontWeight: 400, marginTop: 6 }}><Link to="/student/fees">Go to Fee & Challan</Link></div></div>
+        <Alert type="error" title="Exam entry blocked: fee unpaid" action={<Link to="/student/fees" className="btn btn-secondary btn-sm">Go to fee and challan</Link>}>
+          Pay your semester fee to unlock online exams.
+        </Alert>
       )}
 
-      {data && exams.length === 0 && <Empty text="No exams available for your courses right now." />}
-
-      {data && exams.length > 0 && (
-        <div className="card">
-          <div className="table-wrap">
-            <table className="table table-cards">
-              <thead>
-                <tr><th>Course</th><th>Exam</th><th>Duration</th><th>Marks</th><th>Window</th><th>Status</th><th>Action</th></tr>
-              </thead>
-              <tbody>
-                {exams.map(e => {
-                  const done = e.attemptStatus === 'submitted' || e.attemptStatus === 'auto-submitted';
-                  return (
-                    <tr key={e.id}>
-                      <td data-label="Course"><strong>{e.courseCode}</strong></td>
-                      <td data-label="Exam">{e.title}<div className="muted" style={{ fontSize: 12, margin: 0 }}>{e.questionCount} questions</div></td>
-                      <td data-label="Duration">{e.durationMinutes} min</td>
-                      <td data-label="Marks">{e.totalMarks}</td>
-                      <td data-label="Window" style={{ fontSize: 13 }}>{fmtDateTime(e.opensAt)}<br />to {fmtDateTime(e.closesAt)}</td>
-                      <td data-label="Status">
-                        {done ? <Badge tone="success">{e.attemptStatus === 'auto-submitted' ? 'Auto-submitted' : 'Submitted'}</Badge>
-                          : e.attemptStatus === 'in_progress' ? <Badge tone="warn">In progress</Badge>
-                          : <Badge tone={STATE_TONE[e.state]}>{e.state === 'open' ? 'Open' : e.state === 'upcoming' ? 'Upcoming' : 'Closed'}</Badge>}
-                        {done && e.score != null && <div style={{ fontSize: 13, marginTop: 4 }}>Score: {e.score}/{e.totalMarks}</div>}
-                      </td>
-                      <td data-label="Action">
-                        {done ? <span className="muted">-</span>
-                          : e.state === 'open' ? (
-                            <button className="btn btn-primary btn-sm" disabled={!!starting || !data.feePaid} onClick={() => start(e)}>
-                              {starting === e.id ? 'Opening...' : e.attemptStatus === 'in_progress' ? 'Resume' : 'Take exam'}
-                            </button>
-                          ) : <span className="muted">{e.state === 'upcoming' ? 'Not open yet' : 'Closed'}</span>}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+      {data && exams.length === 0 && (
+        <Card flat><EmptyState icon={ClipboardList} title="No exams right now" text="Exams for your registered courses will appear here when teachers schedule them." /></Card>
       )}
+
+      {data && exams.length > 0 && <DataTable columns={columns} rows={exams} />}
     </div>
   );
 }
