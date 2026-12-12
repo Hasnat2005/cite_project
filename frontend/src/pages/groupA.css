@@ -1,0 +1,134 @@
+/* Group A pages: login, verify challan, student dashboard, fee, access denied, not found.
+   Uses tokens.css variables only (see DESIGN.md). */
+
+/* ---------- photo panels (login + dashboard banner) ---------- */
+.ga-photo { position: relative; color: #fff; background-color: var(--primary); background-size: cover; background-position: center; isolation: isolate; }
+.ga-photo::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(10,14,28,.45), rgba(10,14,28,.75)); }
+.ga-photo h1, .ga-photo h2, .ga-photo p { color: #fff; }
+
+/* ---------- login ---------- */
+.ga-login { min-height: 100vh; display: grid; grid-template-columns: 1fr; background: var(--bg); }
+.ga-login-aside { background-image: url('/campus-1.jpg'); padding: var(--s4); display: flex; align-items: center; gap: var(--s3); }
+.ga-login-aside .ga-mark { width: 40px; height: 40px; border-radius: 50%; flex: none; border: 2px solid rgba(255,255,255,.8); }
+.ga-login-aside .ga-promise { font: 700 var(--fs-lg)/1.2 var(--font-head); margin: 0; }
+.ga-login-aside .ga-brand { font-size: var(--fs-xs); opacity: .9; }
+.ga-proofs { display: none; }
+.ga-login-main { display: grid; place-items: center; padding: var(--s5) var(--s4) var(--s6); }
+.ga-login-form { width: 100%; max-width: 400px; }
+.ga-login-form h2 { font-size: var(--fs-h2); margin-bottom: var(--s1); }
+.ga-login-form .form { margin-top: var(--s5); }
+.ga-pass { position: relative; }
+.ga-pass .input { padding-right: 48px; }
+.ga-pass .ga-eye { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); }
+.ga-full { width: 100%; }
+.ga-links { margin-top: var(--s4); display: flex; gap: var(--s2); align-items: center; font-size: var(--fs-sm); }
+.ga-links svg { width: 16px; height: 16px; }
+
+.ga-demo { margin-top: var(--s5); border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface); }
+.ga-demo-toggle { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: var(--s3) var(--s4); cursor: pointer; font-weight: 600; font-size: var(--fs-sm); color: var(--text); border-radius: var(--r-card); }
+.ga-demo-toggle:focus-visible { box-shadow: var(--focus); }
+.ga-demo-toggle svg { width: 16px; height: 16px; color: var(--text-2); transition: transform var(--dur) var(--ease); }
+.ga-demo-toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
+.ga-demo-list { list-style: none; margin: 0; padding: 0 var(--s2) var(--s2); display: grid; gap: 2px; }
+.ga-demo-item { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s2) var(--s3); border-radius: var(--r-ctl); cursor: pointer; font-size: var(--fs-sm); }
+.ga-demo-item:hover { background: var(--surface-2); }
+.ga-demo-item:focus-visible { box-shadow: var(--focus); }
+.ga-demo-item .mono { font-size: var(--fs-xs); color: var(--text-2); overflow-wrap: anywhere; }
+.ga-demo-role { font-weight: 600; color: var(--text); }
+.ga-demo-fill { font-size: var(--fs-xs); font-weight: 600; color: var(--primary); white-space: nowrap; }
+
+@media (min-width: 900px) {
+  .ga-login { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  .ga-login-aside { flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: var(--s5); padding: var(--s7); min-height: 100vh; position: sticky; top: 0; }
+  .ga-login-aside .ga-mark { width: 64px; height: 64px; }
+  .ga-login-aside .ga-promise { font-size: var(--fs-display); line-height: 1.05; max-width: 14ch; }
+  .ga-login-aside .ga-brand { font-size: var(--fs-sm); }
+  .ga-proofs { display: grid; gap: var(--s3); list-style: none; margin: 0; padding: 0; font-size: var(--fs-md); }
+  .ga-proofs li { display: flex; gap: var(--s3); align-items: center; }
+  .ga-proofs svg { width: 20px; height: 20px; flex: none; }
+  .ga-login-main { padding: var(--s7); }
+}
+
+/* ---------- standalone pages (verify, 404, access denied) ---------- */
+.ga-standalone { min-height: 100vh; background: var(--bg); padding: var(--s5) var(--s4) var(--s7); }
+.ga-standalone-inner { max-width: 720px; margin: 0 auto; }
+.ga-topline { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; margin-bottom: var(--s6); }
+.ga-brandline { display: flex; align-items: center; gap: var(--s3); font: 700 var(--fs-md)/1.15 var(--font-head); color: var(--text); text-decoration: none; min-width: 0; }
+.ga-brandline img { width: 36px; height: 36px; border-radius: 50%; flex: none; }
+
+.ga-verify-form { display: grid; gap: var(--s4); }
+.ga-verify-fields { display: grid; gap: var(--s4); grid-template-columns: 1fr; }
+@media (min-width: 640px) { .ga-verify-fields { grid-template-columns: 1.4fr 1fr; } }
+.ga-input-lg { min-height: 52px; font-size: var(--fs-lg); }
+.ga-input-lg.mono { letter-spacing: .08em; }
+
+.ga-result { border: 2px solid var(--tone); background: var(--surface); border-radius: var(--r-doc); box-shadow: var(--shadow-2); overflow: hidden; animation: ga-rise var(--dur) var(--ease); }
+.ga-result-head { display: flex; align-items: center; gap: var(--s4); padding: var(--s5); background: var(--tone-soft); }
+.ga-result-icon { width: 64px; height: 64px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--surface); color: var(--tone); border: 2px solid var(--tone); }
+.ga-result-icon svg { width: 34px; height: 34px; }
+.ga-result-word { font: 700 var(--fs-h2)/1.1 var(--font-head); color: var(--tone); margin: 0; }
+.ga-result-msg { margin: var(--s1) 0 0; color: var(--text); }
+.ga-result-body { padding: var(--s5); }
+.ga-tone-success { --tone: var(--success); --tone-soft: var(--success-soft); }
+.ga-tone-warning { --tone: var(--warning); --tone-soft: var(--warning-soft); }
+.ga-tone-danger { --tone: var(--danger); --tone-soft: var(--danger-soft); }
+.ga-tone-neutral { --tone: var(--text-2); --tone-soft: var(--surface-2); }
+@keyframes ga-rise { from { opacity: 0; transform: translateY(6px); } }
+@media (max-width: 480px) {
+  .ga-result-head { flex-direction: column; align-items: flex-start; }
+  .ga-result-word { font-size: var(--fs-h3); }
+}
+
+.ga-message { text-align: center; padding: var(--s7) var(--s5); }
+.ga-message .ga-msg-icon { width: 56px; height: 56px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--surface-2); color: var(--text-2); margin-bottom: var(--s4); }
+.ga-message .ga-msg-icon svg { width: 28px; height: 28px; }
+.ga-message p { color: var(--text-2); max-width: 42ch; margin: 0 auto var(--s5); }
+.ga-message .row { justify-content: center; }
+
+/* ---------- student dashboard ---------- */
+.ga-banner { background-image: url('/campus-2.jpg'); border-radius: var(--r-doc); padding: var(--s5); margin-bottom: var(--s4); }
+.ga-banner h1 { margin: 0 0 var(--s1); font-size: var(--fs-h3); }
+.ga-banner p { margin: 0; font-size: var(--fs-sm); opacity: .92; }
+@media (min-width: 640px) { .ga-banner { padding: var(--s6); } .ga-banner h1 { font-size: var(--fs-h2); } }
+
+.ga-hero { border: 1px solid var(--border); border-left: 4px solid var(--tone, var(--primary)); background: var(--surface); border-radius: var(--r-doc); box-shadow: var(--shadow-1);
+  padding: var(--s5); margin-bottom: var(--s5); display: flex; gap: var(--s4); align-items: center; flex-wrap: wrap; }
+.ga-hero-icon { width: 52px; height: 52px; border-radius: var(--r-card); display: grid; place-items: center; flex: none; background: var(--tone-soft, var(--primary-soft)); color: var(--tone, var(--primary)); }
+.ga-hero-icon svg { width: 26px; height: 26px; }
+.ga-hero-text { flex: 1 1 260px; min-width: 0; }
+.ga-hero-kicker { font-size: var(--fs-xs); font-weight: 600; color: var(--text-2); }
+.ga-hero h2 { font-size: var(--fs-h3); margin: 2px 0 var(--s1); }
+.ga-hero p { margin: 0; color: var(--text-2); font-size: var(--fs-sm); }
+.ga-hero .ga-count { font: 700 var(--fs-h3)/1.2 var(--font-head); color: var(--text); font-variant-numeric: tabular-nums; }
+.ga-hero-primary { --tone: var(--primary); --tone-soft: var(--primary-soft); }
+.ga-hero > .btn { flex: none; }
+@media (max-width: 480px) { .ga-hero > .btn { width: 100%; } }
+
+.ga-grid { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.ga-grid > .card { margin-bottom: 0; display: flex; flex-direction: column; }
+.ga-grid > .card > .ga-card-foot { margin-top: auto; padding-top: var(--s4); }
+.ga-big { font: 700 var(--fs-h2)/1.1 var(--font-head); color: var(--text); font-variant-numeric: tabular-nums; }
+.ga-big small { font: 500 var(--fs-sm)/1 var(--font-body); color: var(--text-2); }
+.ga-sub { font-size: var(--fs-sm); color: var(--text-2); margin-top: var(--s1); }
+.ga-progress { margin-top: var(--s3); }
+.ga-progress.ga-full-bar > * { background: var(--success); }
+.ga-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.ga-list li { display: flex; gap: var(--s3); align-items: baseline; justify-content: space-between; padding: var(--s2) 0; border-bottom: 1px solid var(--border); font-size: var(--fs-sm); min-width: 0; }
+.ga-list li:last-child { border-bottom: 0; }
+.ga-list .ga-li-main { min-width: 0; overflow-wrap: anywhere; }
+.ga-list .ga-li-side { color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; font-size: var(--fs-xs); text-align: right; }
+
+/* ---------- fee ---------- */
+.ga-fee-summary { display: flex; flex-wrap: wrap; gap: var(--s5); align-items: center; justify-content: space-between; }
+.ga-fee-figs { display: flex; flex-wrap: wrap; gap: var(--s5) var(--s6); }
+.ga-fig-label { font-size: var(--fs-xs); font-weight: 600; color: var(--text-2); }
+.ga-fig-amount { font: 700 var(--fs-h1)/1.1 var(--font-head); color: var(--text); font-variant-numeric: tabular-nums; }
+.ga-fig-date { font: 600 var(--fs-h3)/1.2 var(--font-head); color: var(--text); font-variant-numeric: tabular-nums; }
+.ga-fee-actions { display: grid; gap: var(--s2); justify-items: end; }
+@media (max-width: 560px) {
+  .ga-fig-amount { font-size: var(--fs-h2); }
+  .ga-fee-actions { justify-items: stretch; width: 100%; }
+  .ga-fee-actions .btn { width: 100%; }
+}
+.ga-doc-wrap { margin-top: var(--s4); }
+.ga-confirm-amount { font: 700 var(--fs-h2)/1.1 var(--font-head); font-variant-numeric: tabular-nums; margin: var(--s2) 0 var(--s4); }

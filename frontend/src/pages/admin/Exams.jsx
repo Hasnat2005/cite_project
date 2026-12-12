@@ -1,6 +1,10 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
+import { AlertTriangle, CalendarPlus, Check, FileQuestion, ListChecks, Pencil, Plus, Send, Trash2, X } from 'lucide-react';
 import { apiFetch } from '../../api';
-import { Loading, ErrorBox, Empty, Alert, fmtDate, fmtDateTime } from './adminUi';
+import {
+  Alert, Badge, Button, Card, DataTable, Dialog, ErrorBox, Field, Input, PageHeader, Select, Tabs, TableSkeleton,
+  EmptyState, fmtDate, fmtDateTime, useToast,
+} from './adminUi';
 import '../../admin.css';
 
 export function useCourses() {
@@ -23,15 +27,19 @@ function clashText(c) {
   return c.message || `${c.type || 'Clash'}${c.with ? ` with ${c.with}` : ''}`;
 }
 
+function ClashMsg({ children }) {
+  return <li className="adm-clash-msg"><AlertTriangle aria-hidden /><span>{children}</span></li>;
+}
+
 export function ClashList({ clashes }) {
   if (!clashes || !clashes.length) return null;
   return (
-    <ul className="plain-list" style={{ marginTop: 6 }}>
+    <ul className="adm-clash-list">
       {clashes.map((c, i) => (
-        <li key={i} className="adm-clash-msg">
-          {c.courseCode || c.title ? `${c.courseCode || ''} ${c.title || ''}: ` : ''}
+        <ClashMsg key={i}>
+          {c.courseCode || c.title ? <strong>{`${c.courseCode || ''} ${c.title || ''}`.trim()}: </strong> : null}
           {Array.isArray(c.clashes) ? c.clashes.map(clashText).join('; ') : clashText(c)}
-        </li>
+        </ClashMsg>
       ))}
     </ul>
   );
@@ -40,6 +48,7 @@ export function ClashList({ clashes }) {
 const blankQ = () => ({ text: '', options: ['', '', '', ''], correctIndex: 0, marks: 1 });
 
 export function OnlineExamCreator({ onCreated }) {
+  const toast = useToast();
   const { courses, loading: cLoading, error: cErr, reload } = useCourses();
   const [courseId, setCourseId] = useState('');
   const [title, setTitle] = useState('');
@@ -48,7 +57,6 @@ export function OnlineExamCreator({ onCreated }) {
   const [closesAt, setClosesAt] = useState('');
   const [questions, setQuestions] = useState(() => Array.from({ length: 10 }, blankQ));
   const [err, setErr] = useState('');
-  const [msg, setMsg] = useState('');
   const [saving, setSaving] = useState(false);
 
   const setQ = (i, patch) => setQuestions(qs => qs.map((q, j) => j === i ? { ...q, ...patch } : q));
@@ -56,7 +64,7 @@ export function OnlineExamCreator({ onCreated }) {
   const removeQ = (i) => setQuestions(qs => qs.filter((_, j) => j !== i));
 
   const submit = async (e) => {
-    e.preventDefault(); setErr(''); setMsg('');
+    e.preventDefault(); setErr('');
     if (!courseId) return setErr('Select a course.');
     if (!title.trim()) return setErr('Title is required.');
     if (!(Number(duration) > 0)) return setErr('Duration must be greater than 0.');
@@ -77,7 +85,7 @@ export function OnlineExamCreator({ onCreated }) {
         questions: questions.map(q => ({ text: q.text.trim(), options: q.options.map(o => o.trim()), correctIndex: Number(q.correctIndex), marks: Number(q.marks) }))
       };
       const d = await apiFetch('/admin/exams', { method: 'POST', body: JSON.stringify(body) });
-      setMsg(d?.message || 'Online exam created.');
+      toast(d?.message || `Online exam "${title.trim()}" created.`);
       setTitle(''); setQuestions(Array.from({ length: 10 }, blankQ));
       onCreated && onCreated();
     } catch (e2) { setErr(e2.message || 'Failed to create exam'); }
@@ -86,90 +94,86 @@ export function OnlineExamCreator({ onCreated }) {
 
   const total = questions.reduce((s, q) => s + (Number(q.marks) || 0), 0);
 
+  if (cLoading) return <Card title="Exam details"><TableSkeleton rows={4} /></Card>;
+  if (cErr) return <ErrorBox message={cErr} onRetry={reload} />;
+
   return (
-    <div className="card adm-section">
-      <h3>Create Online MCQ Exam</h3>
-      <ErrorBox message={cErr} onRetry={reload} />
-      <Alert message={msg} onClose={() => setMsg('')} />
-      {cLoading ? <Loading text="Loading courses..." /> : (
-        <form onSubmit={submit} noValidate>
-          <div className="adm-form" style={{ marginBottom: 12 }}>
-            <label>Course
-              <select value={courseId} onChange={e => setCourseId(e.target.value)}>
-                <option value="">Select...</option>
-                {courses.map(c => <option key={c.id} value={c.id}>{c.code} - {c.title}</option>)}
-              </select>
-            </label>
-            <label>Title<input value={title} onChange={e => setTitle(e.target.value)} placeholder="Quiz 1" /></label>
-            <label>Duration (min)<input type="number" min="1" value={duration} onChange={e => setDuration(e.target.value)} /></label>
-            <label>Opens At<input type="datetime-local" value={opensAt} onChange={e => setOpensAt(e.target.value)} /></label>
-            <label>Closes At<input type="datetime-local" value={closesAt} onChange={e => setClosesAt(e.target.value)} /></label>
-          </div>
-          <p className="adm-sub">{questions.length} questions | Total marks: {total} (minimum 10 questions)</p>
-          {questions.map((q, i) => (
-            <div className="adm-q" key={i}>
-              <div className="adm-q-head">
-                <span>Question {i + 1}</span>
-                <div className="adm-actions">
-                  <label className="adm-opt" style={{ fontWeight: 400, fontSize: 13 }}>Marks
-                    <input className="adm-inline-input" type="number" min="1" value={q.marks} onChange={e => setQ(i, { marks: e.target.value })} />
-                  </label>
-                  {questions.length > 10 && <button type="button" className="btn btn-danger btn-sm" onClick={() => removeQ(i)}>Remove</button>}
-                </div>
+    <form onSubmit={submit} noValidate>
+      <Card title="Exam details">
+        <div className="adm-form">
+          <Field label="Course">{id => (
+            <Select id={id} value={courseId} onChange={e => setCourseId(e.target.value)}>
+              <option value="">Choose a course…</option>
+              {courses.map(c => <option key={c.id} value={c.id}>{c.code} – {c.title}</option>)}
+            </Select>
+          )}</Field>
+          <Field label="Title">{id => <Input id={id} value={title} onChange={e => setTitle(e.target.value)} placeholder="Quiz 1" />}</Field>
+          <Field label="Duration (minutes)">{id => <Input id={id} className="num" type="number" min="1" value={duration} onChange={e => setDuration(e.target.value)} />}</Field>
+          <Field label="Opens at">{id => <Input id={id} className="num" type="datetime-local" value={opensAt} onChange={e => setOpensAt(e.target.value)} />}</Field>
+          <Field label="Closes at">{id => <Input id={id} className="num" type="datetime-local" value={closesAt} onChange={e => setClosesAt(e.target.value)} />}</Field>
+        </div>
+      </Card>
+
+      <Card title="Questions" actions={<span className="muted small num">{questions.length} questions · {total} marks · minimum 10</span>}>
+        {questions.map((q, i) => (
+          <fieldset className="adm-q" key={i} style={{ margin: '0 0 12px' }}>
+            <div className="adm-q-head">
+              <h3>Question <span className="num">{i + 1}</span></h3>
+              <div className="adm-actions">
+                <label className="adm-marks">Marks
+                  <Input className="adm-inline-input num" type="number" min="1" value={q.marks} onChange={e => setQ(i, { marks: e.target.value })} />
+                </label>
+                {questions.length > 10 && <Button type="button" variant="ghost" size="sm" icon={Trash2} onClick={() => removeQ(i)} aria-label={`Remove question ${i + 1}`}>Remove</Button>}
               </div>
-              <textarea className="adm-input" rows={2} value={q.text} onChange={e => setQ(i, { text: e.target.value })} placeholder="Question text" />
-              <div className="adm-opts">
-                {q.options.map((o, k) => (
-                  <label className="adm-opt" key={k}>
-                    <input type="radio" name={`correct-${i}`} checked={Number(q.correctIndex) === k} onChange={() => setQ(i, { correctIndex: k })} aria-label={`Mark option ${k + 1} correct`} />
-                    <input type="text" className="adm-input" value={o} onChange={e => setOpt(i, k, e.target.value)} placeholder={`Option ${String.fromCharCode(65 + k)}`} />
-                  </label>
-                ))}
-              </div>
-              <div className="adm-sub" style={{ marginTop: 4 }}>Select the radio button next to the correct option.</div>
             </div>
-          ))}
-          {err && <Alert type="error" message={err} />}
-          <div className="adm-actions">
-            <button type="button" className="btn btn-secondary" onClick={() => setQuestions(qs => [...qs, blankQ()])}>+ Add Question</button>
-            <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Creating...' : 'Create Exam'}</button>
-          </div>
-        </form>
-      )}
-    </div>
+            <textarea className="input" rows={2} value={q.text} onChange={e => setQ(i, { text: e.target.value })} placeholder="Question text" aria-label={`Question ${i + 1} text`} />
+            <div className="adm-opts">
+              {q.options.map((o, k) => (
+                <label className="adm-opt" key={k}>
+                  <input type="radio" name={`correct-${i}`} checked={Number(q.correctIndex) === k} onChange={() => setQ(i, { correctIndex: k })} aria-label={`Option ${String.fromCharCode(65 + k)} is correct`} />
+                  <Input type="text" value={o} onChange={e => setOpt(i, k, e.target.value)} placeholder={`Option ${String.fromCharCode(65 + k)}`} />
+                </label>
+              ))}
+            </div>
+            <div className="adm-sub">Select the circle next to the correct option.</div>
+          </fieldset>
+        ))}
+        <Alert type="error" message={err} onClose={() => setErr('')} />
+        <div className="adm-sticky-actions">
+          <Button type="button" variant="secondary" icon={Plus} onClick={() => setQuestions(qs => [...qs, blankQ()])}>Add question</Button>
+          <Button type="submit" icon={Check} loading={saving}>Create exam</Button>
+        </div>
+      </Card>
+    </form>
   );
 }
 
 export function OnlineExamList({ online }) {
-  if (!online || online.length === 0) return <Empty text="No online exams yet." />;
-  return (
-    <div className="table-wrap">
-      <table className="table">
-        <thead><tr><th>Course</th><th>Title</th><th>Duration</th><th>Marks</th><th>Questions</th><th>Opens</th><th>Closes</th><th>Attempts</th><th>Result</th></tr></thead>
-        <tbody>
-          {online.map(x => (
-            <tr key={x.id}>
-              <td>{x.courseCode}</td><td>{x.title}</td><td>{x.durationMinutes} min</td><td>{x.totalMarks}</td><td>{x.questionCount}</td>
-              <td>{fmtDateTime(x.opensAt)}</td><td>{fmtDateTime(x.closesAt)}</td><td>{x.attempts ?? 0}</td>
-              <td>{x.isResultPublished ? <span className="badge badge-paid">Published</span> : <span className="badge">Hidden</span>}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+  if (!online || online.length === 0) return <EmptyState icon={FileQuestion} title="No online exams yet" text="Create an online MCQ exam to see it here." />;
+  const columns = [
+    { key: 'courseCode', label: 'Course', sort: true, render: x => <strong>{x.courseCode}</strong> },
+    { key: 'title', label: 'Title', sort: true },
+    { key: 'durationMinutes', label: 'Duration', sort: true, align: 'right', render: x => <span className="num">{x.durationMinutes} min</span> },
+    { key: 'totalMarks', label: 'Marks', sort: true, align: 'right', render: x => <span className="num">{x.totalMarks}</span> },
+    { key: 'questionCount', label: 'Questions', sort: true, align: 'right', render: x => <span className="num">{x.questionCount}</span> },
+    { key: 'opensAt', label: 'Opens', sort: true, render: x => <span className="num">{fmtDateTime(x.opensAt)}</span> },
+    { key: 'closesAt', label: 'Closes', sort: true, render: x => <span className="num">{fmtDateTime(x.closesAt)}</span> },
+    { key: 'attempts', label: 'Attempts', sort: x => x.attempts ?? 0, align: 'right', render: x => <span className="num">{x.attempts ?? 0}</span> },
+    { key: 'isResultPublished', label: 'Result', sort: x => (x.isResultPublished ? 1 : 0), render: x => x.isResultPublished ? <Badge tone="success">Published</Badge> : <Badge tone="neutral">Hidden</Badge> },
+  ];
+  return <DataTable columns={columns} rows={online} />;
 }
 
 function DateSheetEntryForm({ onCreated }) {
+  const toast = useToast();
   const { courses, loading, error, reload } = useCourses();
   const [f, setF] = useState({ courseId: '', type: 'midterm', date: '', startTime: '09:00', durationMinutes: 90, room: '', totalMarks: 50 });
   const [err, setErr] = useState('');
-  const [msg, setMsg] = useState('');
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
 
   const submit = async (e) => {
-    e.preventDefault(); setErr(''); setMsg('');
+    e.preventDefault(); setErr('');
     if (!f.courseId) return setErr('Select a course.');
     if (!f.date || !f.startTime) return setErr('Date and start time are required.');
     if (!f.room.trim()) return setErr('Room is required.');
@@ -177,42 +181,46 @@ function DateSheetEntryForm({ onCreated }) {
     setSaving(true);
     try {
       const d = await apiFetch('/admin/exams', { method: 'POST', body: JSON.stringify({ ...f, room: f.room.trim(), durationMinutes: Number(f.durationMinutes), totalMarks: Number(f.totalMarks) }) });
-      setMsg(d?.message || 'Date sheet entry created.');
+      toast(d?.message || 'Date sheet entry added.');
       onCreated && onCreated();
     } catch (e2) { setErr(e2.message || 'Failed to create entry'); }
     finally { setSaving(false); }
   };
 
   return (
-    <div className="card adm-section">
-      <h3>Add Date Sheet Entry</h3>
+    <Card title="Add date sheet entry">
       <ErrorBox message={error} onRetry={reload} />
-      <Alert message={msg} onClose={() => setMsg('')} />
-      {err && <Alert type="error" message={err} />}
-      {loading ? <Loading text="Loading courses..." /> : (
-        <form className="adm-form" onSubmit={submit} noValidate>
-          <label>Course
-            <select value={f.courseId} onChange={e => set('courseId', e.target.value)}>
-              <option value="">Select...</option>
-              {courses.map(c => <option key={c.id} value={c.id}>{c.code} - {c.title} (Sem {c.semester})</option>)}
-            </select>
-          </label>
-          <label>Type
-            <select value={f.type} onChange={e => set('type', e.target.value)}>
-              <option value="midterm">Midterm</option><option value="final">Final</option>
-            </select>
-          </label>
-          <label>Date<input type="date" value={f.date} onChange={e => set('date', e.target.value)} /></label>
-          <label>Start Time<input type="time" value={f.startTime} onChange={e => set('startTime', e.target.value)} /></label>
-          <label>Duration (min)<input type="number" min="1" value={f.durationMinutes} onChange={e => set('durationMinutes', e.target.value)} /></label>
-          <label>Room<input value={f.room} onChange={e => set('room', e.target.value)} placeholder="Room 101" /></label>
-          <label>Total Marks<input type="number" min="1" value={f.totalMarks} onChange={e => set('totalMarks', e.target.value)} /></label>
-          <div className="adm-actions"><button className="btn btn-primary" type="submit" disabled={saving}>{saving ? 'Adding...' : 'Add Entry'}</button></div>
+      {loading ? <TableSkeleton rows={4} /> : !error && (
+        <form className="adm-form-stack" onSubmit={submit} noValidate>
+          <div className="adm-form">
+            <Field label="Course">{id => (
+              <Select id={id} value={f.courseId} onChange={e => set('courseId', e.target.value)}>
+                <option value="">Choose a course…</option>
+                {courses.map(c => <option key={c.id} value={c.id}>{c.code} – {c.title} (semester {c.semester})</option>)}
+              </Select>
+            )}</Field>
+            <Field label="Type">{id => (
+              <Select id={id} value={f.type} onChange={e => set('type', e.target.value)}>
+                <option value="midterm">Midterm</option><option value="final">Final</option>
+              </Select>
+            )}</Field>
+            <Field label="Room">{id => <Input id={id} value={f.room} onChange={e => set('room', e.target.value)} placeholder="Room 101" />}</Field>
+          </div>
+          <div className="adm-form">
+            <Field label="Date">{id => <Input id={id} className="num" type="date" value={f.date} onChange={e => set('date', e.target.value)} />}</Field>
+            <Field label="Start time">{id => <Input id={id} className="num" type="time" value={f.startTime} onChange={e => set('startTime', e.target.value)} />}</Field>
+            <Field label="Duration (minutes)">{id => <Input id={id} className="num" type="number" min="1" value={f.durationMinutes} onChange={e => set('durationMinutes', e.target.value)} />}</Field>
+            <Field label="Total marks">{id => <Input id={id} className="num" type="number" min="1" value={f.totalMarks} onChange={e => set('totalMarks', e.target.value)} />}</Field>
+          </div>
+          <Alert type="error" message={err} onClose={() => setErr('')} />
+          <div className="adm-actions adm-actions-end"><Button type="submit" icon={CalendarPlus} loading={saving}>Add entry</Button></div>
         </form>
       )}
-    </div>
+    </Card>
   );
 }
+
+const COLS = 8;
 
 function EditRow({ x, onDone, onCancel }) {
   const [f, setF] = useState({ date: (x.date || '').slice(0, 10), startTime: x.startTime || '', durationMinutes: x.durationMinutes || 60, room: x.room || '', type: x.type || 'midterm' });
@@ -228,30 +236,86 @@ function EditRow({ x, onDone, onCancel }) {
     finally { setSaving(false); }
   };
   return (
-    <tr>
-      <td>{x.courseCode}<div className="adm-sub">{x.title}</div></td>
-      <td><select className="adm-input" value={f.type} onChange={e => set('type', e.target.value)}><option value="midterm">midterm</option><option value="final">final</option></select></td>
-      <td>{x.semester}</td>
-      <td><input className="adm-input" type="date" value={f.date} onChange={e => set('date', e.target.value)} /></td>
-      <td><input className="adm-input" type="time" value={f.startTime} onChange={e => set('startTime', e.target.value)} /></td>
-      <td><input className="adm-input" type="number" min="1" value={f.durationMinutes} onChange={e => set('durationMinutes', e.target.value)} style={{ width: 80 }} /></td>
-      <td><input className="adm-input" value={f.room} onChange={e => set('room', e.target.value)} /></td>
-      <td>
-        <div className="adm-actions">
-          <button className="btn btn-primary btn-sm" disabled={saving} onClick={save}>{saving ? '...' : 'Save'}</button>
-          <button className="btn btn-secondary btn-sm" disabled={saving} onClick={onCancel}>Cancel</button>
-        </div>
-        {err && <div className="adm-clash-msg">{err}</div>}
-      </td>
-    </tr>
+    <>
+      <tr className="adm-edit-row">
+        <td data-label="Course"><strong>{x.courseCode}</strong><div className="adm-sub">{x.title}</div></td>
+        <td data-label="Type"><Select aria-label="Type" value={f.type} onChange={e => set('type', e.target.value)}><option value="midterm">Midterm</option><option value="final">Final</option></Select></td>
+        <td data-label="Semester" className="num">{x.semester}</td>
+        <td data-label="Date"><Input aria-label="Date" className="num" type="date" value={f.date} onChange={e => set('date', e.target.value)} /></td>
+        <td data-label="Start"><Input aria-label="Start time" className="num" type="time" value={f.startTime} onChange={e => set('startTime', e.target.value)} /></td>
+        <td data-label="Duration"><Input aria-label="Duration in minutes" className="num" type="number" min="1" value={f.durationMinutes} onChange={e => set('durationMinutes', e.target.value)} /></td>
+        <td data-label="Room"><Input aria-label="Room" value={f.room} onChange={e => set('room', e.target.value)} /></td>
+        <td data-label="Action">
+          <div className="adm-actions" style={{ flexWrap: 'nowrap' }}>
+            <Button size="sm" icon={Check} loading={saving} onClick={save}>Save</Button>
+            <Button size="sm" variant="ghost" icon={X} disabled={saving} onClick={onCancel}>Cancel</Button>
+          </div>
+        </td>
+      </tr>
+      {err && (
+        <tr className="adm-clash-detail"><td colSpan={COLS} data-label="">
+          <ul className="adm-clash-list"><ClashMsg>{err}</ClashMsg></ul>
+        </td></tr>
+      )}
+    </>
   );
 }
 
+const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : '–');
+
+function DateSheetTable({ rows, editId, setEditId, onEdited }) {
+  return (
+    <div className="table-wrap">
+      <table className="table table-cards">
+        <thead><tr><th>Course</th><th>Type</th><th>Semester</th><th>Date</th><th>Start</th><th>Duration</th><th>Room</th><th>Action</th></tr></thead>
+        <tbody>
+          {rows.map(x => {
+            if (editId === x.id) return <EditRow key={x.id} x={x} onCancel={() => setEditId(null)} onDone={onEdited} />;
+            const clashes = x.clashes || [];
+            const bad = clashes.length > 0;
+            return (
+              <Fragment key={x.id}>
+                <tr className={bad ? 'adm-clash-row' : undefined}>
+                  <td data-label="Course">
+                    <strong>{x.courseCode}</strong> {x.isRevised && <Badge tone="warn">Revised</Badge>}
+                    <div className="adm-sub">{x.title}</div>
+                  </td>
+                  <td data-label="Type">{cap(x.type)}</td>
+                  <td data-label="Semester" className="num">{x.semester}</td>
+                  <td data-label="Date" className="num">{fmtDate(x.date)}</td>
+                  <td data-label="Start" className="num">{x.startTime}</td>
+                  <td data-label="Duration" className="num">{x.durationMinutes} min</td>
+                  <td data-label="Room">{x.room}</td>
+                  <td data-label="Action"><Button variant="secondary" size="sm" icon={Pencil} onClick={() => setEditId(x.id)}>Edit</Button></td>
+                </tr>
+                {bad && (
+                  <tr className="adm-clash-detail"><td colSpan={COLS} data-label="">
+                    <ul className="adm-clash-list" aria-label={`Clashes for ${x.courseCode}`}>
+                      {clashes.map((c, i) => <ClashMsg key={i}>{clashText(c)}</ClashMsg>)}
+                    </ul>
+                  </td></tr>
+                )}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const TABS = [
+  { value: 'datesheet', label: 'Date sheet' },
+  { value: 'add', label: 'Add entry' },
+  { value: 'online', label: 'Online exams' },
+  { value: 'create', label: 'Create online exam' },
+];
+
 export default function AdminExams() {
+  const toast = useToast();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [msg, setMsg] = useState('');
   const [pubErr, setPubErr] = useState(null);
   const [publishing, setPublishing] = useState(false);
   const [editId, setEditId] = useState(null);
@@ -266,10 +330,10 @@ export default function AdminExams() {
   useEffect(() => { load(); }, []);
 
   const publish = async () => {
-    setPublishing(true); setPubErr(null); setMsg('');
+    setPublishing(true); setPubErr(null);
     try {
       const d = await apiFetch('/admin/datesheet/publish', { method: 'PATCH' });
-      setMsg(d?.message || 'Date sheet published.');
+      toast(d?.message || 'Date sheet published.');
       await load();
     } catch (e) { setPubErr({ message: e.message || 'Failed to publish', clashes: e.data?.clashes || [] }); }
     finally { setPublishing(false); }
@@ -280,68 +344,51 @@ export default function AdminExams() {
 
   return (
     <div className="page">
-      <h2>Manage Exams and Date Sheet</h2>
-      <p className="muted">Build the date sheet, resolve clashes, publish, and create online MCQ exams.</p>
-      <div className="adm-tabs">
-        {[['datesheet', 'Date Sheet'], ['add', 'Add Entry'], ['online', 'Online Exams'], ['create', 'Create Online Exam']].map(([k, l]) => (
-          <button key={k} type="button" className={`adm-tab ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>{l}</button>
-        ))}
-      </div>
-      <Alert message={msg} onClose={() => setMsg('')} />
+      <PageHeader title="Exams and date sheet" description="Build the date sheet, resolve clashes, publish it, and create online MCQ exams."
+        actions={<Button icon={Send} loading={publishing} disabled={loading || ds.length === 0} disabledReason="Add at least one date sheet entry first" onClick={publish}>
+          {data?.published ? 'Republish date sheet' : 'Publish date sheet'}
+        </Button>} />
+      <Tabs label="Exam sections" tabs={TABS} value={tab} onChange={setTab} />
       <ErrorBox message={error} onRetry={load} />
 
       {tab === 'datesheet' && (
-        <div className="card adm-section">
-          <div className="card-header-row">
-            <div>
-              <h3 style={{ margin: 0 }}>Date Sheet</h3>
-              <div className="adm-sub">
-                {data?.published ? <span className="badge badge-paid">Published</span> : <span className="badge badge-pending">Draft</span>}
-                {clashCount > 0 && <span className="adm-text-bad" style={{ marginLeft: 8 }}>{clashCount} entr{clashCount === 1 ? 'y has' : 'ies have'} clashes</span>}
-              </div>
-            </div>
-            <button className="btn btn-primary" onClick={publish} disabled={publishing || loading || ds.length === 0}>{publishing ? 'Publishing...' : data?.published ? 'Re-publish Date Sheet' : 'Publish Date Sheet'}</button>
-          </div>
-          {pubErr && (
-            <div className="alert alert-error" role="alert">
-              <strong>{pubErr.message}</strong>
-              <ClashList clashes={pubErr.clashes} />
-            </div>
-          )}
-          {loading && !data ? <Loading text="Loading date sheet..." /> : ds.length === 0 ? <Empty text="No date sheet entries yet. Use 'Add Entry' to create one." /> : (
-            <div className="table-wrap">
-              <table className="table">
-                <thead><tr><th>Course</th><th>Type</th><th>Sem</th><th>Date</th><th>Start</th><th>Duration</th><th>Room</th><th>Action</th></tr></thead>
-                <tbody>
-                  {ds.map(x => editId === x.id ? (
-                    <EditRow key={x.id} x={x} onCancel={() => setEditId(null)} onDone={m => { setEditId(null); setMsg(m); load(); }} />
-                  ) : (
-                    <tr key={x.id} className={x.clashes && x.clashes.length ? 'adm-clash-row' : ''}>
-                      <td><strong>{x.courseCode}</strong><div className="adm-sub">{x.title}</div>
-                        {x.isRevised && <span className="badge badge-warn">Revised</span>}
-                        {(x.clashes || []).map((c, i) => <div key={i} className="adm-clash-msg">{c.type}: {clashText(c)}</div>)}
-                      </td>
-                      <td>{x.type}</td><td>{x.semester}</td><td>{fmtDate(x.date)}</td><td>{x.startTime}</td><td>{x.durationMinutes} min</td><td>{x.room}</td>
-                      <td><button className="btn btn-secondary btn-sm" onClick={() => setEditId(x.id)}>Edit</button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        <Card title="Date sheet" actions={data && <>
+          {data.published ? <Badge tone="success">Published</Badge> : <Badge tone="warn">Draft</Badge>}
+          {clashCount > 0 && <Badge tone="danger"><span className="num">{clashCount}</span>&nbsp;{clashCount === 1 ? 'entry has' : 'entries have'} clashes</Badge>}
+        </>}>
+          {loading && !data ? <TableSkeleton rows={6} /> : !error && (ds.length === 0
+            ? <EmptyState icon={ListChecks} title="No date sheet entries yet" text="Add midterm and final entries, then publish." action={<Button icon={CalendarPlus} onClick={() => setTab('add')}>Add entry</Button>} />
+            : <DateSheetTable rows={ds} editId={editId} setEditId={setEditId} onEdited={m => { setEditId(null); toast(m); load(); }} />)}
+        </Card>
       )}
 
       {tab === 'add' && <DateSheetEntryForm onCreated={load} />}
 
       {tab === 'online' && (
-        <div className="card adm-section">
-          <h3>Online Exams</h3>
-          {loading && !data ? <Loading /> : <OnlineExamList online={data?.online} />}
-        </div>
+        <Card title="Online exams">
+          {loading && !data ? <TableSkeleton rows={5} /> : !error && <OnlineExamList online={data?.online} />}
+        </Card>
       )}
 
       {tab === 'create' && <OnlineExamCreator onCreated={load} />}
+
+      <Dialog open={!!pubErr} onClose={() => setPubErr(null)} title={pubErr?.clashes?.length ? 'Date sheet not published' : "Couldn't publish"}
+        actions={<>
+          {pubErr?.clashes?.length > 0 && <Button variant="secondary" onClick={() => { setPubErr(null); setTab('datesheet'); }}>Review entries</Button>}
+          <Button onClick={() => setPubErr(null)}>Close</Button>
+        </>}>
+        {pubErr && (
+          <>
+            <p>{pubErr.message}</p>
+            {pubErr.clashes.length > 0 && (
+              <>
+                <p className="muted small num">{pubErr.clashes.length} blocking clash{pubErr.clashes.length === 1 ? '' : 'es'}:</p>
+                <ClashList clashes={pubErr.clashes} />
+              </>
+            )}
+          </>
+        )}
+      </Dialog>
     </div>
   );
 }

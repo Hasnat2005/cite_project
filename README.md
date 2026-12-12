@@ -106,3 +106,9 @@ Several published exams in the same course and semester are combined (sum of mar
 ## Deployment (Render, free)
 
 `render.yaml` defines one Node web service: build `npm run build` (installs both apps and builds the frontend), start `npm start` (Express serves the API and `frontend/dist`). In Render: New > Blueprint > this repo, then set `MONGODB_URI`. In Atlas allow network access from 0.0.0.0/0. Seed the database once from a local machine with `npm run seed`.
+
+## UI design
+
+Design system in `frontend/src/ui` (see `DESIGN.md`): light and dark themes (WCAG AA), Bricolage Grotesque + Figtree (self-hosted via @fontsource), Lucide icons, collapsible sidebar on desktop, bottom tab bar on phones, Ctrl+K command palette, notifications drawer, toasts, skeleton/empty/error-with-retry states, lazy-loaded pages.
+Two signature pieces: the **seat meter** (segments per seat, amber when nearly full, red when full, waitlist position) and the **verified challan** (document with seal, copyable code and a QR that opens the Verify page prefilled).
+Campus photos go in `frontend/public/campus-1.jpg` (login), `campus-2.jpg` (dashboard banner), `campus-3.jpg` (campus card); a plain color shows if missing. The campus map is a free OpenStreetMap embed (no key).
