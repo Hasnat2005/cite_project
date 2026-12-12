@@ -6,6 +6,8 @@ const connectDB = require('./config/db');
 const errorHandler = require('./middleware/errorHandler');
 
 const authRoutes = require('./routes/authRoutes');
+const feeRoutes = require('./routes/feeRoutes');
+const adminRoutes = require('./routes/adminRoutes');
 
 const User = require('./models/User');
 const Course = require('./models/Course');
@@ -68,6 +70,8 @@ app.get('/api/health', async (req, res, next) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/fees', feeRoutes);
+app.use('/api/admin', adminRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: 'Route not found' });

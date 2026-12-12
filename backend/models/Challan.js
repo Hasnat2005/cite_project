@@ -8,7 +8,7 @@ const challanSchema = new mongoose.Schema({
   dueDate: { type: String, default: '' },
   status: { type: String, enum: ['generated', 'paid', 'rejected'], default: 'generated' },
   paidAt: { type: Date, default: null },
-  verificationCode: { type: String, default: null }
+  verificationCode: { type: String, default: null, unique: true, sparse: true }
 }, { timestamps: true });
 
 module.exports = mongoose.model('Challan', challanSchema, 'challans');
