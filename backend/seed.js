@@ -18,7 +18,7 @@ const CourseCatalog = require('./models/CourseCatalog');
 const GradingScale = require('./models/GradingScale');
 
 const SHIFT_DATES = true;
-const DATA_DIR = path.join(__dirname, '..', 'dataset', 'UniversityChaos_Dataset', 'data');
+const DATA_DIR = fs.existsSync(path.join(__dirname, 'seed-data')) ? path.join(__dirname, 'seed-data') : path.join(__dirname, '..', 'dataset', 'UniversityChaos_Dataset', 'data');
 
 function readJson(name) {
   const p = path.join(DATA_DIR, name);
@@ -53,19 +53,12 @@ async function main() {
   const gradingRaw = readJson('grading_scale.json');
 
   // Clear only managed collections
-  await Promise.all([
-    User.deleteMany({}),
-    Course.deleteMany({}),
-    Registration.deleteMany({}),
-    Challan.deleteMany({}),
-    RegistrationWindow.deleteMany({}),
-    RegistrationSlot.deleteMany({}),
-    Exam.deleteMany({}),
-    ExamAttempt.deleteMany({}),
-    Result.deleteMany({}),
-    CourseCatalog.deleteMany({}),
-    GradingScale.deleteMany({})
-  ]);
+  const Notification = require('./models/Notification');
+  const allModels = [User, Course, Registration, Challan, RegistrationWindow, RegistrationSlot, Exam, ExamAttempt, Result, CourseCatalog, GradingScale, Notification];
+  for (const M of allModels) {
+    await M.collection.drop().catch(() => {});
+    await M.syncIndexes();
+  }
   console.log('Cleared collections');
 
   // Users

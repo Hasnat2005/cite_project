@@ -8,7 +8,11 @@ const challanSchema = new mongoose.Schema({
   dueDate: { type: String, default: '' },
   status: { type: String, enum: ['generated', 'paid', 'rejected'], default: 'generated' },
   paidAt: { type: Date, default: null },
-  verificationCode: { type: String, default: null, unique: true, sparse: true }
+  verificationCode: { type: String, default: null }
 }, { timestamps: true });
+
+challanSchema.index({ verificationCode: 1 }, { unique: true, partialFilterExpression: { verificationCode: { $type: 'string' } } });
+challanSchema.index({ status: 1 });
+challanSchema.index({ student: 1 });
 
 module.exports = mongoose.model('Challan', challanSchema, 'challans');
