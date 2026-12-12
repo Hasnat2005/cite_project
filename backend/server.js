@@ -8,6 +8,11 @@ const errorHandler = require('./middleware/errorHandler');
 const authRoutes = require('./routes/authRoutes');
 const feeRoutes = require('./routes/feeRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const courseRoutes = require('./routes/courseRoutes');
+const registrationRoutes = require('./routes/registrationRoutes');
+const examRoutes = require('./routes/examRoutes');
+const resultRoutes = require('./routes/resultRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
 
 const User = require('./models/User');
 const Course = require('./models/Course');
@@ -23,7 +28,8 @@ const GradingScale = require('./models/GradingScale');
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.set('trust proxy', 1);
+app.use(express.json({ limit: '200kb' }));
 
 app.get('/api/health', async (req, res, next) => {
   try {
@@ -72,6 +78,20 @@ app.get('/api/health', async (req, res, next) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/fees', feeRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/courses', courseRoutes);
+app.use('/api/registrations', registrationRoutes);
+app.use('/api/exams', examRoutes);
+app.use('/api/results', resultRoutes);
+app.use('/api/notifications', notificationRoutes);
+
+// Production: serve the built React app from ../frontend/dist (single deployable service)
+const path = require('path');
+const fs = require('fs');
+const dist = path.join(__dirname, '..', 'frontend', 'dist');
+if (fs.existsSync(dist)) {
+  app.use(express.static(dist));
+  app.get(/^\/(?!api\/).*/, (req, res) => res.sendFile(path.join(dist, 'index.html')));
+}
 
 app.use((req, res) => {
   res.status(404).json({ message: 'Route not found' });
@@ -81,12 +101,19 @@ app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 
-connectDB()
-  .then(() => {
+function start(port = PORT) {
+  return connectDB().then(() => {
     console.log(`MongoDB connected: ${mongoose.connection.name}`);
-    app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
-  })
-  .catch((err) => {
+    require('./controllers/examController').startAutoSubmitSweeper();
+    return new Promise((resolve) => { const srv = app.listen(port, () => { console.log(`Server running on port ${srv.address().port}`); resolve(srv); }); });
+  });
+}
+
+if (require.main === module) {
+  start().catch((err) => {
     console.error('Failed to connect to MongoDB:', err.message);
     process.exit(1);
   });
+}
+
+module.exports = { app, start };

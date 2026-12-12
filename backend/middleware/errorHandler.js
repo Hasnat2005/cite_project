@@ -13,8 +13,11 @@ const errorHandler = (err, req, res, next) => {
     return res.status(401).json({ message: 'Invalid or expired session' });
   }
 
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ message: 'Invalid request body' });
   const status = err.statusCode || 500;
-  res.status(status).json({ message: err.message || 'Internal server error' });
+  // Never leak internals on 500s: show a friendly message instead.
+  const message = status >= 500 ? 'Something went wrong on our side. Please try again in a moment.' : (err.message || 'Request failed');
+  res.status(status).json({ message, ...(typeof err.code === 'string' ? { code: err.code } : {}), ...(err.extra || {}) });
 };
 
 module.exports = errorHandler;

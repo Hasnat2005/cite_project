@@ -1,9 +1,9 @@
 const buckets = new Map();
 
-function rateLimit({ windowMs = 60_000, max = 30, keyPrefix = 'rl' } = {}) {
+function rateLimit({ windowMs = 60_000, max = 30, keyPrefix = 'rl', keyFn = null } = {}) {
   return (req, res, next) => {
     const now = Date.now();
-    const ip = req.ip || req.connection?.remoteAddress || 'unknown';
+    const ip = keyFn ? keyFn(req) : (req.ip || req.connection?.remoteAddress || 'unknown');
     const key = `${keyPrefix}:${ip}`;
     const entry = buckets.get(key);
 

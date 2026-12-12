@@ -10,4 +10,6 @@ const courseSchema = new mongoose.Schema({
   enrolledCount: { type: Number, default: 0 }
 }, { timestamps: true });
 
+courseSchema.index({ semester: 1 });
+
 module.exports = mongoose.model('Course', courseSchema, 'courses');

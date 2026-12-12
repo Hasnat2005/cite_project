@@ -23,7 +23,13 @@ const examSchema = new mongoose.Schema({
   closesAt: { type: Date, default: null },
   isDateSheetPublished: { type: Boolean, default: false },
   isResultPublished: { type: Boolean, default: false },
-  demoNote: { type: String, default: '' }
+  demoNote: { type: String, default: '' },
+  isRevised: { type: Boolean, default: false },
+  revisedAt: { type: Date, default: null },
+  createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }
 }, { timestamps: true });
+
+examSchema.index({ course: 1 });
+examSchema.index({ date: 1, startTime: 1 });
 
 module.exports = mongoose.model('Exam', examSchema, 'exams');

@@ -9,4 +9,6 @@ const registrationSchema = new mongoose.Schema({
 
 registrationSchema.index({ student: 1, course: 1 }, { unique: true });
 
+registrationSchema.index({ course: 1, status: 1, createdAt: 1 });
+
 module.exports = mongoose.model('Registration', registrationSchema, 'registrations');

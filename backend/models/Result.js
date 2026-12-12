@@ -13,4 +13,7 @@ const resultSchema = new mongoose.Schema({
   publishedAt: { type: Date, default: null }
 }, { timestamps: true });
 
+resultSchema.index({ student: 1, semester: 1 });
+resultSchema.index({ exam: 1, student: 1 }, { unique: true, partialFilterExpression: { exam: { $type: 'objectId' } } });
+
 module.exports = mongoose.model('Result', resultSchema, 'results');

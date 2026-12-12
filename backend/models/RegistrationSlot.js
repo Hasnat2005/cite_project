@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 
 const registrationSlotSchema = new mongoose.Schema({
-  student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   semester: { type: Number, required: true },
   slotStart: { type: Date, required: true },
   slotEnd: { type: Date, required: true }

@@ -1,17 +1,31 @@
 ﻿# PROGRESS
 
 ## Done
-- Step 1: Auth + roles (login roll/email+bcrypt+JWT, /api/auth/me, logout; role middleware; protected frontend routes; Access Denied; shared layout; student dashboard).
-- Step 2: Fees & fraud prevention (student my-challan, atomic simulated pay with unique 8-char crypto code, idempotent already-paid, reject blocked, 404/400 guards; public verify endpoint with GENUINE_PAID/INVALID_CODE/UNPAID/REJECTED/NOT_FOUND precedence, masked name, no code leak, rate-limited; admin challans list filter/search/pagination + atomic reject clears verificationCode; frontend fee page/dashboard card/verify page/admin challans page; test-fees script).
+- Auth + roles (step 1), fees + verify + admin challans (step 2) — `npm run test-fees` 22/22 verify cases PASS.
+- Security: .gitignore covers .env, SECRETS.local.md, HANDOFF.md, dataset/, backend/seed-data/, *.zip. DB password never in git history (checked).
+- Seed fixed (partial unique index on verificationCode), reads backend/seed-data (fallback ../dataset).
+- Backend: registration (atomic seats + credits, waitlist, auto-promotion, drop, slots, window), course cache, rate limits, admin (stats, courses, windows, students, CSV), date sheet (clash detection, publish, revised + notifications), online exams (server timer, autosave, sweeper auto-submit, late reject, auto-grade), results (GPA/CGPA, publish, marks correction, stats, CSV).
+- `npm run load-test`: 5/50 PASS.
 
-## Pending
-- Step 3-10 per prompt (registration+load test, waitlist/slots, admin dashboard, date sheet, online exam, results/CGPA, load handling polish, final submission).
+## In progress
+- Frontend student pages + admin pages (parallel agents).
+- Deployment: backend serves frontend/dist; root `npm run build` / `npm start`. Not deployed yet.
+
+## Next
+- Run test-api, browser check 360/768/1366, screenshots/, ZIP (needs TeamID).
+
+## Commands
+- backend: `npm install`, `npm run seed`, `npm start`, `npm run load-test`, `npm run test-api`, `npm run test-fees` (server running)
+- frontend: `npm install`, `npm run dev`
 
 ## File map
-- backend/: config/db.js, models/*, middleware/{auth,errorHandler,rateLimit}.js, controllers/{authController,feeController}.js, routes/{authRoutes,feeRoutes,adminRoutes}.js, utils/{generateToken,code}.js, server.js, seed.js, test-fees.js
-- frontend/: src/{api.js,main.jsx,App.jsx,index.css}, src/auth/AuthContext.jsx, src/components/{Layout,ProtectedRoute}.jsx, src/pages/* (Login, VerifyChallan, student Dashboard/Fees, admin Challans, etc.)
+- backend/controllers: auth, fee, registration, exam, result, admin; routes/*; models/*; utils/{rules,grading,code,generateToken}; loadTest.js; test-api.js; seed.js
+- frontend/src: api.js, auth/, components/, pages/{student,admin,teacher}
 
-## Known bugs / notes
-- Backend uses DNS 8.8.8.8/1.1.1.1 workaround for SRV lookup on this machine.
-- Frontend Verify/other module pages beyond Step 2 are placeholders until their steps.
-- Verify endpoint is rate-limited (120/min/IP) to allow scripted checks while still protecting the route.
+## Decisions
+- Compensating atomic updates instead of transactions (no write-conflict retries under contention).
+- Seat transferred directly to waitlist head on drop.
+- Student clash = same semester, overlapping time.
+
+## How to resume
+Read this file, `git log`, run `npm run test-api` in backend.

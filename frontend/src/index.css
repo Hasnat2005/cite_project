@@ -79,13 +79,7 @@ a { color: #1d4ed8; }
 .btn-sm { padding: 6px 10px; font-size: 12px; }
 
 @media (max-width: 800px) {
-  .shell-body { flex-direction: column; }
-  .sidebar { width: 100%; border-right: none; border-bottom: 1px solid #e5e7eb; }
-  .sidebar nav { display: flex; flex-wrap: wrap; gap: 6px; }
-  .nav-link { margin-bottom: 0; }
   .grid.two { grid-template-columns: 1fr; }
-  .topbar { flex-direction: column; align-items: flex-start; }
-  .topbar-right { width: 100%; justify-content: space-between; }
   .filter-item, .filter-search { width: 100%; }
   .filter-search > div { flex-direction: column; }
   .filter-item select, .filter-item input { width: 100%; min-width: 0; }
