@@ -202,3 +202,4 @@ export function Pagination({ page, pages, total, onPage, disabled }) {
 export { useApi, fmtDate, fmtDateTime } from '../components/ui-data.js';
 export { default as SeatMeter } from './SeatMeter.jsx';
 export { default as ChallanDocument } from './ChallanDocument.jsx';
+export { default as CampusCard } from './CampusCard.jsx';

@@ -1,3 +1,4 @@
+import { CampusCard } from '../../ui';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, CalendarClock, ClipboardList, GraduationCap, Hourglass, ReceiptText, Timer, Wallet, XCircle } from 'lucide-react';
@@ -205,6 +206,7 @@ export default function StudentDashboard() {
           <div className="ga-card-foot"><Link to="/student/results" className="btn btn-secondary btn-sm">View results</Link></div>
         </Card>
       </div>
+      <CampusCard />
     </div>
   );
 }
