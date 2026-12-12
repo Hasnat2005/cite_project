@@ -112,3 +112,5 @@ Several published exams in the same course and semester are combined (sum of mar
 Design system in `frontend/src/ui` (see `DESIGN.md`): light and dark themes (WCAG AA), Bricolage Grotesque + Figtree (self-hosted via @fontsource), Lucide icons, collapsible sidebar on desktop, bottom tab bar on phones, Ctrl+K command palette, notifications drawer, toasts, skeleton/empty/error-with-retry states, lazy-loaded pages.
 Two signature pieces: the **seat meter** (segments per seat, amber when nearly full, red when full, waitlist position) and the **verified challan** (document with seal, copyable code and a QR that opens the Verify page prefilled).
 Campus photos go in `frontend/public/campus-1.jpg` (login), `campus-2.jpg` (dashboard banner), `campus-3.webp` (campus card); a plain color shows if missing. The campus map is a free OpenStreetMap embed (no key).
+
+Live: https://university-chaos.vercel.app (Vercel). Deploy: `npx vercel --prod`; needs MONGODB_URI and JWT_SECRET env vars and Atlas network access 0.0.0.0/0.
