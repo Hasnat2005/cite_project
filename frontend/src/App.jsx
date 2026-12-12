@@ -1,25 +1,27 @@
+import { lazy, Suspense } from 'react';
+import { ToastProvider } from './ui';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 import LoginPage from './pages/LoginPage';
-import AccessDenied from './pages/AccessDenied';
-import NotFound from './pages/NotFound';
-import VerifyChallan from './pages/VerifyChallan';
-import StudentDashboard from './pages/student/Dashboard';
-import StudentFees from './pages/student/Fees';
-import StudentRegistration from './pages/student/Registration';
-import MyCourses from './pages/student/MyCourses';
-import StudentDateSheet from './pages/student/DateSheet';
-import TakeExam from './pages/student/TakeExam';
-import StudentResults from './pages/student/Results';
-import AdminDashboard from './pages/admin/Dashboard';
-import AdminCourses from './pages/admin/Courses';
-import AdminChallans from './pages/admin/Challans';
-import AdminWindow from './pages/admin/Window';
-import AdminExams from './pages/admin/Exams';
-import AdminPublishResults from './pages/admin/PublishResults';
-import TeacherDashboard from './pages/teacher/Dashboard';
+const AccessDenied = lazy(() => import('./pages/AccessDenied'));
+const NotFound = lazy(() => import('./pages/NotFound'));
+const VerifyChallan = lazy(() => import('./pages/VerifyChallan'));
+const StudentDashboard = lazy(() => import('./pages/student/Dashboard'));
+const StudentFees = lazy(() => import('./pages/student/Fees'));
+const StudentRegistration = lazy(() => import('./pages/student/Registration'));
+const MyCourses = lazy(() => import('./pages/student/MyCourses'));
+const StudentDateSheet = lazy(() => import('./pages/student/DateSheet'));
+const TakeExam = lazy(() => import('./pages/student/TakeExam'));
+const StudentResults = lazy(() => import('./pages/student/Results'));
+const AdminDashboard = lazy(() => import('./pages/admin/Dashboard'));
+const AdminCourses = lazy(() => import('./pages/admin/Courses'));
+const AdminChallans = lazy(() => import('./pages/admin/Challans'));
+const AdminWindow = lazy(() => import('./pages/admin/Window'));
+const AdminExams = lazy(() => import('./pages/admin/Exams'));
+const AdminPublishResults = lazy(() => import('./pages/admin/PublishResults'));
+const TeacherDashboard = lazy(() => import('./pages/teacher/Dashboard'));
 
 function HomeRedirect() {
   const { user, loading, isAuthenticated } = useAuth();
@@ -33,7 +35,9 @@ function HomeRedirect() {
 export default function App() {
   return (
     <AuthProvider>
+      <ToastProvider>
       <BrowserRouter>
+        <Suspense fallback={<div className="page-loading"><span className="spinner" /></div>}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/access-denied" element={<AccessDenied />} />
@@ -70,7 +74,9 @@ export default function App() {
 
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </Suspense>
       </BrowserRouter>
+      </ToastProvider>
     </AuthProvider>
   );
 }

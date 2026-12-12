@@ -1,150 +1,173 @@
-import { useEffect, useRef, useState } from 'react';
+// App shell: collapsible sidebar (desktop), bottom tabs (phones), notifications drawer, theme switch, Ctrl+K palette.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  Bell, BookOpen, CalendarDays, ClipboardList, FileCheck2, GraduationCap, LayoutDashboard, LogOut, Menu, Moon, MoreHorizontal,
+  PanelLeftClose, PanelLeftOpen, PenLine, Receipt, Search, ShieldCheck, SlidersHorizontal, Sun, Timer, Users
+} from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { apiFetch } from '../api';
+import { Button, Drawer, EmptyState, ErrorState, Loading } from '../ui';
+import { useTheme } from '../ui/theme';
 
-function NotificationBell() {
-  const [open, setOpen] = useState(false);
-  const [items, setItems] = useState([]);
-  const [unread, setUnread] = useState(0);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-  const ref = useRef(null);
+const NAV = {
+  student: [
+    { to: '/student/dashboard', label: 'Dashboard', icon: LayoutDashboard, tab: true },
+    { to: '/student/fees', label: 'Fee and challan', icon: Receipt, tab: true },
+    { to: '/student/registration', label: 'Course registration', icon: ClipboardList, tab: true },
+    { to: '/student/courses', label: 'My courses', icon: BookOpen },
+    { to: '/student/datesheet', label: 'My date sheet', icon: CalendarDays },
+    { to: '/student/exam', label: 'Take exam', icon: Timer, tab: true },
+    { to: '/student/results', label: 'My results', icon: GraduationCap },
+  ],
+  admin: [
+    { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard, tab: true },
+    { to: '/admin/courses', label: 'Manage courses', icon: BookOpen, tab: true },
+    { to: '/admin/challans', label: 'Challans', icon: Receipt, tab: true },
+    { to: '/admin/window', label: 'Window and reports', icon: SlidersHorizontal },
+    { to: '/admin/exams', label: 'Exams and date sheet', icon: CalendarDays, tab: true },
+    { to: '/admin/results', label: 'Publish results', icon: FileCheck2 },
+  ],
+  teacher: [
+    { to: '/teacher/dashboard', label: 'Exams and marks', icon: PenLine, tab: true },
+  ],
+};
+const VERIFY = { to: '/verify-challan', label: 'Verify a challan', icon: ShieldCheck };
+const titleFor = (links, path) => [...links, VERIFY].find(l => path.startsWith(l.to))?.label || 'Portal';
 
-  const load = async () => {
-    setLoading(true); setError('');
+function Notifications({ open, onClose, onCount }) {
+  const [state, setState] = useState({ loading: true, items: [], error: '' });
+  const load = useCallback(async () => {
     try {
       const d = await apiFetch('/notifications/my');
-      setItems(d.notifications || []);
-      setUnread(d.unread || 0);
-    } catch (e) { setError(e.message); } finally { setLoading(false); }
-  };
-
-  useEffect(() => {
-    load();
-    const t = setInterval(load, 60000);
-    return () => clearInterval(t);
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDoc = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('mousedown', onDoc);
-    document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey); };
-  }, [open]);
-
-  const toggle = () => { if (!open) load(); setOpen(o => !o); };
-
-  const markAll = async () => {
-    try {
-      await apiFetch('/notifications/read-all', { method: 'PATCH' });
-      setItems(list => list.map(n => ({ ...n, read: true })));
-      setUnread(0);
-    } catch (e) { setError(e.message); }
-  };
-
+      setState({ loading: false, items: d.notifications || [], error: '' }); onCount(d.unread || 0);
+    } catch (e) { setState(s => ({ ...s, loading: false, error: e.message })); }
+  }, [onCount]);
+  useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { if (open) load(); }, [open, load]);
+  const markAll = async () => { try { await apiFetch('/notifications/read-all', { method: 'PATCH' }); load(); } catch (e) { setState(s => ({ ...s, error: e.message })); } };
   return (
-    <div className="bell-wrap" ref={ref}>
-      <button className="bell-btn" onClick={toggle} aria-label={`Notifications, ${unread} unread`} aria-expanded={open}>
-        <span aria-hidden="true">&#128276;</span>
-        {unread > 0 && <span className="bell-count">{unread > 99 ? '99+' : unread}</span>}
-      </button>
-      {open && (
-        <div className="notif-panel" role="dialog" aria-label="Notifications">
-          <div className="notif-head">
-            <strong>Notifications</strong>
-            <button className="btn btn-secondary btn-sm" onClick={markAll} disabled={unread === 0}>Mark all read</button>
-          </div>
-          {loading && items.length === 0 && <div className="notif-item muted">Loading...</div>}
-          {error && <div className="notif-item" style={{ color: '#991b1b' }}>{error} <button className="btn btn-secondary btn-sm" onClick={load}>Retry</button></div>}
-          {!loading && !error && items.length === 0 && <div className="notif-item muted">No notifications yet.</div>}
-          {items.map(n => (
-            <div key={n.id} className={'notif-item' + (n.read ? '' : ' unread')}>
-              <div>{n.message}</div>
-              <div className="notif-time">{n.createdAt ? new Date(n.createdAt).toLocaleString() : ''}</div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+    <Drawer open={open} onClose={onClose} title="Notifications">
+      <div className="row" style={{ justifyContent: 'flex-end', marginBottom: 8 }}>
+        <Button variant="secondary" size="sm" onClick={markAll} disabled={!state.items.some(n => !n.read)}>Mark all as read</Button>
+      </div>
+      {state.loading ? <Loading /> : state.error ? <ErrorState message={state.error} onRetry={load} />
+        : state.items.length === 0 ? <EmptyState icon={Bell} title="No notifications yet" text="Seat offers and date sheet changes appear here." />
+        : state.items.map(n => (
+          <div key={n.id} className={`notif${n.read ? '' : ' unread'}`}>{n.message}<time>{new Date(n.createdAt).toLocaleString()}</time></div>
+        ))}
+    </Drawer>
   );
 }
 
-const studentLinks = [
-  { to: '/student/dashboard', label: 'Dashboard' },
-  { to: '/student/fees', label: 'Fee & Challan' },
-  { to: '/student/registration', label: 'Course Registration' },
-  { to: '/student/courses', label: 'My Courses' },
-  { to: '/student/datesheet', label: 'My Date Sheet' },
-  { to: '/student/exam', label: 'Take Exam' },
-  { to: '/student/results', label: 'My Results' },
-];
-
-const adminLinks = [
-  { to: '/admin/dashboard', label: 'Dashboard' },
-  { to: '/admin/courses', label: 'Manage Courses' },
-  { to: '/admin/challans', label: 'Challans' },
-  { to: '/admin/window', label: 'Registration Window' },
-  { to: '/admin/exams', label: 'Exams & Date Sheet' },
-  { to: '/admin/results', label: 'Publish Results' },
-];
-
-const teacherLinks = [
-  { to: '/teacher/dashboard', label: 'Dashboard' },
-  { to: '/admin/exams', label: 'Exams' },
-];
+function Palette({ open, onClose, items }) {
+  const [q, setQ] = useState(''); const [i, setI] = useState(0); const navigate = useNavigate(); const ref = useRef(null);
+  useEffect(() => { if (open) { setQ(''); setI(0); setTimeout(() => ref.current?.focus(), 0); } }, [open]);
+  if (!open) return null;
+  const list = items.filter(x => x.label.toLowerCase().includes(q.toLowerCase()));
+  const go = (x) => { onClose(); x.run ? x.run() : navigate(x.to); };
+  return (<>
+    <div className="overlay" onClick={onClose} />
+    <div className="palette" role="dialog" aria-modal="true" aria-label="Go to page">
+      <input ref={ref} value={q} placeholder="Go to…" aria-label="Search pages" aria-controls="palette-list"
+        onChange={(e) => { setQ(e.target.value); setI(0); }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); setI(v => Math.min(v + 1, list.length - 1)); }
+          if (e.key === 'ArrowUp') { e.preventDefault(); setI(v => Math.max(v - 1, 0)); }
+          if (e.key === 'Enter' && list[i]) go(list[i]);
+          if (e.key === 'Escape') onClose();
+        }} />
+      <ul id="palette-list" role="listbox">
+        {list.length === 0 && <li aria-disabled>No matching page</li>}
+        {list.map((x, k) => <li key={x.label} role="option" aria-selected={k === i} onMouseEnter={() => setI(k)} onClick={() => go(x)}><x.icon aria-hidden />{x.label}</li>)}
+      </ul>
+    </div>
+  </>);
+}
 
 export default function Layout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
-  const [menuOpen, setMenuOpen] = useState(false);
-  useEffect(() => { setMenuOpen(false); }, [location.pathname]);
-  const links = user?.role === 'admin' ? adminLinks : user?.role === 'teacher' ? teacherLinks : studentLinks;
+  const { pathname } = useLocation();
+  const { theme, toggle } = useTheme();
+  const links = NAV[user?.role] || NAV.student;
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar') === 'collapsed');
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [unread, setUnread] = useState(0);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const isStudent = user?.role === 'student';
 
-  const onLogout = async () => {
-    await logout();
-    navigate('/login');
-  };
+  useEffect(() => { localStorage.setItem('sidebar', collapsed ? 'collapsed' : 'open'); }, [collapsed]);
+  useEffect(() => { setMoreOpen(false); window.scrollTo(0, 0); }, [pathname]);
+  useEffect(() => {
+    const k = (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPaletteOpen(o => !o); } };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  }, []);
+
+  const onLogout = async () => { await logout(); navigate('/login'); };
+  const paletteItems = useMemo(() => [...links, VERIFY,
+    { label: `Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`, icon: theme === 'dark' ? Sun : Moon, run: toggle },
+    { label: 'Log out', icon: LogOut, run: onLogout }], [links, theme]); // eslint-disable-line
+  const initials = (user?.name || '?').split(' ').map(p => p[0]).slice(0, 2).join('');
+  const tabs = links.filter(l => l.tab).slice(0, 4);
 
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <div className="brand-wrap">
-          <button className="hamburger" onClick={() => setMenuOpen(o => !o)} aria-label="Toggle menu" aria-expanded={menuOpen}>
-            &#9776;
-          </button>
-          <div className="brand">
-            <div className="brand-title">University Chaos Portal</div>
-            <div className="brand-sub">CITE 2026</div>
-          </div>
+    <div className={`app${collapsed ? ' collapsed' : ''}`}>
+      <aside className="app-sidebar" aria-label="Main navigation">
+        <div className="brand">
+          <img src="/university-mark.jpg" alt="" />
+          <div className="brand-text"><div className="brand-name">University Portal</div><div className="brand-sub">Registration and fees</div></div>
         </div>
-        <div className="topbar-right">
-          <span className="user-chip">{user?.name} ({user?.role})</span>
-          {user?.role === 'student' && <NotificationBell />}
-          <button className="btn btn-secondary" onClick={onLogout}>Logout</button>
-        </div>
-      </header>
-      <div className="shell-body">
-        <div className={'sidebar-backdrop' + (menuOpen ? ' open' : '')} onClick={() => setMenuOpen(false)} />
-        <aside className={'sidebar' + (menuOpen ? ' open' : '')}>
-          <nav>
-            {links.map(l => (
-              <NavLink key={l.to} to={l.to} className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}>
-                {l.label}
-              </NavLink>
-            ))}
-            <NavLink to="/verify-challan" className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}>
-              Verify Challan
+        <nav className="nav">
+          <div className="nav-group">{user?.role === 'admin' ? 'Administration' : user?.role === 'teacher' ? 'Teaching' : 'My semester'}</div>
+          {links.map(l => (
+            <NavLink key={l.to} to={l.to} title={collapsed ? l.label : undefined} className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}>
+              <l.icon aria-hidden /><span className="nav-label">{l.label}</span>
             </NavLink>
-          </nav>
-        </aside>
-        <main className="main-content">
-          <Outlet />
-        </main>
+          ))}
+          <div className="nav-group">Public</div>
+          <NavLink to={VERIFY.to} title={collapsed ? VERIFY.label : undefined} className="nav-link"><ShieldCheck aria-hidden /><span className="nav-label">{VERIFY.label}</span></NavLink>
+        </nav>
+        <div className="side-foot">
+          <button className="nav-link" style={{ border: 0, background: 'none', cursor: 'pointer' }} onClick={() => setCollapsed(c => !c)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+            {collapsed ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}<span className="side-foot-text">Collapse</span>
+          </button>
+        </div>
+      </aside>
+
+      <div className="app-body">
+        <header className="app-topbar">
+          <div className="topbar-title">{titleFor(links, pathname)}</div>
+          <button className="search-trigger hide-mobile" onClick={() => setPaletteOpen(true)}><Search size={16} aria-hidden />Go to… <span className="kbd">Ctrl K</span></button>
+          <button className="icon-btn" onClick={toggle} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}>{theme === 'dark' ? <Sun /> : <Moon />}</button>
+          {isStudent && (
+            <button className="icon-btn" onClick={() => setNotifOpen(true)} aria-label={`Notifications, ${unread} unread`}>
+              <Bell />{unread > 0 && <span className="dot-count num">{unread > 99 ? '99+' : unread}</span>}
+            </button>
+          )}
+          <div className="user-chip hide-mobile"><span className="avatar" aria-hidden>{initials}</span><span>{user?.name}</span></div>
+          <Button variant="ghost" icon={LogOut} onClick={onLogout} aria-label="Log out" className="hide-mobile" />
+        </header>
+        <main className="app-main" id="main"><Outlet /></main>
       </div>
+
+      <nav className="bottom-tabs" aria-label="Main navigation">
+        {tabs.map(l => (
+          <NavLink key={l.to} to={l.to} className={({ isActive }) => (isActive ? 'active' : '')}><l.icon aria-hidden /><span>{l.label.split(' ')[0]}</span></NavLink>
+        ))}
+        <button onClick={() => setMoreOpen(true)} aria-label="More pages"><MoreHorizontal aria-hidden /><span>More</span></button>
+      </nav>
+
+      <Drawer open={moreOpen} onClose={() => setMoreOpen(false)} title="Menu">
+        <div className="user-chip" style={{ marginBottom: 16 }}><span className="avatar" aria-hidden>{initials}</span><span>{user?.name} · {user?.role}</span></div>
+        <nav className="nav">
+          {[...links, VERIFY].map(l => <NavLink key={l.to} to={l.to} className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')}><l.icon aria-hidden />{l.label}</NavLink>)}
+          <button className="nav-link" style={{ border: 0, background: 'none', cursor: 'pointer' }} onClick={onLogout}><LogOut aria-hidden />Log out</button>
+        </nav>
+      </Drawer>
+      {isStudent && <Notifications open={notifOpen} onClose={() => setNotifOpen(false)} onCount={setUnread} />}
+      <Palette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={paletteItems} />
     </div>
   );
 }
