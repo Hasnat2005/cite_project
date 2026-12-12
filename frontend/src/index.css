@@ -201,3 +201,4 @@ img, table { max-width: 100%; }
   .topbar-right { flex-shrink: 0; }
   .topbar-right .btn { padding: 8px 10px; }
 }
+.verify-page { max-width: 720px; margin: 0 auto; padding: 24px 16px; }

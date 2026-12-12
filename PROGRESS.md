@@ -7,8 +7,11 @@
 - Backend: registration (atomic seats + credits, waitlist, auto-promotion, drop, slots, window), course cache, rate limits, admin (stats, courses, windows, students, CSV), date sheet (clash detection, publish, revised + notifications), online exams (server timer, autosave, sweeper auto-submit, late reject, auto-grade), results (GPA/CGPA, publish, marks correction, stats, CSV).
 - `npm run load-test`: 5/50 PASS.
 
+## Done (frontend)
+- Student + admin + teacher pages built (2 agents), browser-checked: registration, exam timer at 360px, admin date sheet clashes, dashboard, challans, verify. 8 screenshots in screenshots/.
+
 ## In progress
-- Frontend student pages + admin pages (parallel agents).
+- Deploy on Render (render.yaml ready; user deploys).
 - Deployment: backend serves frontend/dist; root `npm run build` / `npm start`. Not deployed yet.
 
 ## Next
